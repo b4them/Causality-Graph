@@ -31,7 +31,14 @@ pub struct EventNode {
 }
 
 #[derive(Debug)]
-pub struct CasualEdge {
+pub enum LinkType {
+    DirectCause,
+    Catalyst,
+    Disruption,
+}
+
+#[derive(Debug)]
+pub struct CausalEdge {
     pub link_type: LinkType,
     pub description: String,
     pub weight: f32,
