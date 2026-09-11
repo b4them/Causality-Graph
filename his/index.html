@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Event-Chain Knowledge Graph</title>
+</head>
+<body>
+    <h1>Historical Causal Chains</h1>
+    <pre id="output">Loading and calculating Wasm cascade...</pre>
+
+    <!-- type="module" allows us to natively import the Wasm bindings -->
+    <script type="module">
+        import init, { EventChainGraph } from './pkg/his.js';
+
+        async function run() {
+            await init();
+
+            const response = await fetch('./fixtures/revolution.json');
+            const jsonString = await response.text();
+
+            const graph = new EventChainGraph();
+
+            graph.load_from_str(jsonString);
+
+            const cascade = graph.query_ripple_effects_wasm("evt_revolution")
+
+            console.log("Returned from Rust Wasm:", cascade);
+
+            const outputElement = document.getElementById("output");
+            outputElement.innerText = "Query: Ripple effects of 'evt_revolution'\n\n";
+
+            cascade.forEach(([event, depth]) => {
+                const indent = " ".repeat(depth);
+                outputElement.innerText += `${indent}-> [Depth${depth}] ${event.title} (${event.year})\n`;
+            });
+        }
+        run();
+    </script>
+</body>
+</html>

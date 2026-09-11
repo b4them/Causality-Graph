@@ -3,12 +3,28 @@ use petgraph::graph::{DiGraph, NodeIndex};
 use petgraph::Direction;
 use petgraph::visit::EdgeRef;
 use crate::events::{EventNode, CausalEdge};
+use serde::Deserialize;
+use std::fs;
+use wasm_bindgen::prelude::*;
 
+#[wasm_bindgen]
 pub struct EventChainGraph {
 
     graph: DiGraph<EventNode, CausalEdge>,
-
     id_map: HashMap<String, NodeIndex>,
+}
+
+#[derive(Deserialize)]
+struct GraphFixture {
+    events: Vec<EventNode>,
+    links: Vec<LinkFixture>,
+}
+
+#[derive(Deserialize)]
+struct LinkFixture {
+    from: String,
+    to: String,
+    edge: CausalEdge,
 }
 
 impl EventChainGraph {
@@ -80,7 +96,7 @@ impl EventChainGraph {
         let mut cascade = Vec::new();
 
         queue.push_back((*start_index, 0));
-        visited.insert((*start_index));
+        visited.insert(*start_index);
 
         while let Some((current_idx, depth)) = queue.pop_front() {
             if depth > 0 {
@@ -98,5 +114,58 @@ impl EventChainGraph {
             }
         }
         Ok(cascade)
+    }
+
+    pub fn from_json_file(file_path: &str) -> Result<Self, String> {
+        let mut graph = EventChainGraph::new();
+
+        let file_contents = fs::read_to_string(file_path)
+            .map_err(|e| format!("Failed to read file '{}': {}", file_path, e))?;
+
+        let fixture: GraphFixture = serde_json::from_str(&file_contents)
+            .map_err(|e| format!("Failed to parse JSON: {}", e))?;
+
+        for event in fixture.events {
+            graph.add_event(event)?;
+        }
+
+        for link in fixture.links {
+            graph.add_link(&link.from, &link.to, link.edge)?;
+        }
+        Ok(graph)
+    }
+}
+
+#[wasm_bindgen]
+impl EventChainGraph {
+
+    #[wasm_bindgen(constructor)]
+    pub fn new_wasm() -> Self {
+        EventChainGraph::new()
+    }
+
+    #[wasm_bindgen]
+    pub fn load_from_str(&mut self, json_str: &str) -> Result<(), JsError> {
+
+        let fixture: GraphFixture = serde_json::from_str(json_str)
+            .map_err(|e| JsError::new(&format!("JSON Parse Error: {}", e)))?;
+
+        for event in fixture.events {
+            self.add_event(event).map_err(|e| JsError::new(&e))?;
+        }
+        for link in fixture.links {
+            self.add_link(&link.from, &link.to, link.edge).map_err(|e| JsError::new(&e))?;
+        }
+        Ok(())
+    }
+
+    #[wasm_bindgen]
+    pub fn query_ripple_effects_wasm(&self, start_id: &str) -> Result<JsValue, JsError> {
+        let cascade = self.get_ripple_effects(start_id)
+            .map_err(|e| JsError::new(&e))?;
+        let js_array = serde_wasm_bindgen::to_value(&cascade)
+            .map_err(|e| JsError::new(&e.to_string()))?;
+
+        Ok(js_array)
     }
 }
