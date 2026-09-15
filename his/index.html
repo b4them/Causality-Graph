@@ -3,10 +3,17 @@
 <head>
     <meta charset="UTF-8">
     <title>Event-Chain Knowledge Graph</title>
+    <script src="https://d3js.org/d3.v7.min.js"></script>
+    <style>
+        body { font-family: sans-serif; background: #f4f4f9; padding: 20px; }
+        #graph-canvas { width: 100%; height: 600px; background: white; border: 1px solid #ccc; border-radius: 8px; }
+        .node-label { font-size: 12px; pointer-events: none; }
+    </style>
 </head>
 <body>
     <h1>Historical Causal Chains</h1>
-    <pre id="output">Loading and calculating Wasm cascade...</pre>
+
+    <svg id="graph-canvas"></svg>
 
     <!-- type="module" allows us to natively import the Wasm bindings -->
     <script type="module">
@@ -18,20 +25,64 @@
             const response = await fetch('./fixtures/revolution.json');
             const jsonString = await response.text();
 
-            const graph = new EventChainGraph();
+            const masterGraph = new EventChainGraph();
+            masterGraph.load_from_str(jsonString);
 
-            graph.load_from_str(jsonString);
+            const viewGraph = masterGraph.prune_year_wasm(1910, 1925);
 
-            const cascade = graph.query_ripple_effects_wasm("evt_revolution")
+            const d3Data = viewGraph.export_for_d3();
 
-            console.log("Returned from Rust Wasm:", cascade);
+            console.log("Data given to D3:", d3Data);
 
-            const outputElement = document.getElementById("output");
-            outputElement.innerText = "Query: Ripple effects of 'evt_revolution'\n\n";
+            const width = 800;
+            const height = 600;
+            const svg = d3.select("#graph-canvas").attr("viewBox", [0, 0, width, height]);
 
-            cascade.forEach(([event, depth]) => {
-                const indent = " ".repeat(depth);
-                outputElement.innerText += `${indent}-> [Depth${depth}] ${event.title} (${event.year})\n`;
+            const simulation = d3.forceSimulation(d3Data.nodes)
+                .force("link", d3.forceLink(d3Data.links).id(d => d.id).distance(150))
+                .force("charge", d3.forceManyBody().strength(-400))
+                .force("center", d3.forceCenter(width / 2, height / 2));
+
+            const link = svg.append("g")
+                .selectAll("line")
+                .data(d3Data.links)
+                .join("line")
+                .attr("stroke", "#999")
+                .attr("stroke-opacity", 0.6)
+                .attr("stroke-width", 2);
+
+            const node = svg.append("g")
+                .selectAll("circle")
+                .data(d3Data.nodes)
+                .join("circle")
+                .attr("r", 12)
+                .attr("fill", "#e74c3c")
+                .attr("stroke", "#fff")
+                .attr("stroke-width", 2);
+
+            const labels = svg.append("g")
+                .selectAll("text")
+                .data(d3Data.nodes)
+                .join("text")
+                .attr("class", "node-label")
+                .attr("dx", 18)
+                .attr("dy", 4)
+                .text(d => `${d.title} (${d.year})`);
+
+            simulation.on("tick", () => {
+                link
+                    .attr("x1", d => d.source.x)
+                    .attr("y1", d => d.source.y)
+                    .attr("x2", d => d.target.x)
+                    .attr("y2", d => d.target.y);
+
+                node
+                    .attr("cx", d => d.x)
+                    .attr("cy", d => d.y);
+
+                labels
+                    .attr("x", d => d.x)
+                    .attr("y", d => d.y);
             });
         }
         run();

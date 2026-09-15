@@ -2,8 +2,9 @@ use std::collections::{HashMap, HashSet, VecDeque};
 use petgraph::graph::{DiGraph, NodeIndex};
 use petgraph::Direction;
 use petgraph::visit::EdgeRef;
+use petgraph::algo::tarjan_scc;
 use crate::events::{EventNode, CausalEdge};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use std::fs;
 use wasm_bindgen::prelude::*;
 
@@ -25,6 +26,19 @@ struct LinkFixture {
     from: String,
     to: String,
     edge: CausalEdge,
+}
+
+#[derive(Serialize)]
+struct D3Link{
+    source: String,
+    target: String,
+    edge: CausalEdge,
+}
+
+#[derive(Serialize)]
+struct D3Graph{
+    nodes: Vec<EventNode>,
+    links: Vec<D3Link>,
 }
 
 impl EventChainGraph {
@@ -134,6 +148,54 @@ impl EventChainGraph {
         }
         Ok(graph)
     }
+
+    pub fn detect_loop(&self) -> Vec<Vec<&EventNode>> {
+
+        let scc = tarjan_scc(&self.graph);
+
+        let mut loops = Vec::new();
+
+        for component in scc {
+            if component.len() > 1 {
+                let loop_nodes: Vec<&EventNode> = component
+                    .into_iter()
+                    .filter_map(|idx| self.graph.node_weight(idx))
+                    .collect();
+
+                loops.push(loop_nodes);
+            }
+        }
+        loops
+    }
+
+    pub fn prune_year(&self, start_year: i32, end_year: i32) -> Self {
+
+        let mut pruned = EventChainGraph::new();
+
+        for node in self.graph.node_weights() {
+            if node.year >= start_year && node.year <= end_year {
+                let _ = pruned.add_event(node.clone());
+            }
+        }
+
+        for edge in self.graph.edge_references() {
+            if let (Some(source_node), Some(target_node)) = (
+                self.graph.node_weight(edge.source()),
+                self.graph.node_weight(edge.target())
+            ) {
+                if pruned.id_map.contains_key(&source_node.id) &&
+                    pruned.id_map.contains_key(&target_node.id)
+                {
+                    let _ = pruned.add_link(
+                        &source_node.id,
+                        &target_node.id,
+                        edge.weight().clone()
+                    );
+                }
+            }
+        }
+        pruned
+    }
 }
 
 #[wasm_bindgen]
@@ -167,5 +229,46 @@ impl EventChainGraph {
             .map_err(|e| JsError::new(&e.to_string()))?;
 
         Ok(js_array)
+    }
+
+    #[wasm_bindgen]
+    pub fn get_loops_wasm(&self) -> Result<JsValue, JsError> {
+    
+        let loops = self.detect_loop();
+
+        let js_array = serde_wasm_bindgen::to_value(&loops)
+            .map_err(|e| JsError::new(&e.to_string()))?;
+        Ok(js_array)
+    }
+
+    #[wasm_bindgen]
+    pub fn prune_year_wasm(&self, start_year: i32, end_year: i32) -> EventChainGraph {
+        self.prune_year(start_year, end_year)
+    }
+
+    #[wasm_bindgen]
+    pub fn export_for_d3(&self) -> Result<JsValue, JsError> {
+        let mut nodes = Vec::new();
+        let mut links = Vec::new();
+
+        for node in self.graph.node_weights() {
+            nodes.push(node.clone());
+        }
+        for edge in self.graph.edge_references() {
+            if let (Some(source_node), Some(target_node)) = (
+                self.graph.node_weight(edge.source()),
+                self.graph.node_weight(edge.target())
+        ) {
+                links.push(D3Link {
+                    source: source_node.id.clone(),
+                    target: target_node.id.clone(),
+                    edge: edge.weight().clone(),
+                });
+            }
+        }
+        let d3_data = D3Graph { nodes, links};
+
+        serde_wasm_bindgen::to_value(&d3_data)
+            .map_err(|e| JsError::new(&e.to_string()))
     }
 }

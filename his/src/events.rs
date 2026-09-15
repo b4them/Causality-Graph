@@ -1,6 +1,6 @@
 use serde::{Serialize, Deserialize};
 
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub enum EventCategory {
 
     Enviromental {
@@ -24,7 +24,7 @@ pub enum EventCategory {
     },
 }
 
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct EventNode {
     pub id: String,
     pub title: String,
@@ -32,14 +32,14 @@ pub struct EventNode {
     pub category: EventCategory,
 }
 
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub enum LinkType {
     DirectCause,
     Catalyst,
     Disruption,
 }
 
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CausalEdge {
     pub link_type: LinkType,
     pub description: String,

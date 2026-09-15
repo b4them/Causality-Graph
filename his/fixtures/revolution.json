@@ -32,6 +32,15 @@
 				"description": "Regime change forces opposition to flee",
 				"weight": 1.0
 			}
+		},
+		{
+			"from": "evt_migration",
+			"to": "evt_revolution",
+			"edge": {
+				"link_type": "Catalyst",
+				"description": "Exiles lobby for intervention against the bolsheviks",
+				"weight": 0.8
+			}
 		}
 	]
 }
