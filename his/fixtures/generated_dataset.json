@@ -1,0 +1,54 @@
+{
+  "events": [
+    {
+      "id": "revolution",
+      "title": "The Russian Revolution",
+      "year": 1917,
+      "category": {
+        "Political": {
+          "political_situation": "The Russian Revolution was a period of political and social change in Russia, starting in 1917. This period saw Russia abolish its monarchy and adopt a socialist form of government following two successive revolutions and a civil war. It can be seen as the precursor for other revolutions that occurred in the aftermath of World War I, such as the German Revolution of 1918–1919. The Russian Revolution was a key event of the 20th century."
+        }
+      }
+    },
+    {
+      "id": "ww1",
+      "title": "World War I",
+      "year": 1914,
+      "category": {
+        "Political": {
+          "political_situation": "The Russian Revolution was a period of political and social change in Russia, starting in 1917. This period saw Russia abolish its monarchy and adopt a socialist form of government following two successive revolutions and a civil war. It can be seen as the precursor for other revolutions that occurred in the aftermath of World War I, such as the German Revolution of 1918–1919. The Russian Revolution was a key event of the 20th century."
+        }
+      }
+    },
+    {
+      "id": "german_revolution",
+      "title": "The German Revolution",
+      "year": 1918,
+      "category": {
+        "Political": {
+          "political_situation": "The German Revolution of 1918–1919 was a key event that occurred in the aftermath of World War I, marking the end of the German monarchy and the rise of a new socialist government."
+        }
+      }
+    }
+  ],
+  "links": [
+    {
+      "from": "german_revolution",
+      "to": "ww1",
+      "edge": {
+        "link_type": "DirectCause",
+        "description": "The German Revolution was caused directly by the collapse of the German monarchy, which was precipitated by World War I.",
+        "weight": 10.0
+      }
+    },
+    {
+      "from": "revolution",
+      "to": "german_revolution",
+      "edge": {
+        "link_type": "Catalyst",
+        "description": "The Russian Revolution was a catalyst for the German Revolution, as both were part of a larger wave of social and political upheaval in the aftermath of World War I.",
+        "weight": 5.0
+      }
+    }
+  ]
+}

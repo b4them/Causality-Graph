@@ -1,5 +1,5 @@
-mod chain;
-mod events;
+pub mod chain;
+pub mod events;
 
 use wasm_bindgen::prelude::*;
 

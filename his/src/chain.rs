@@ -15,17 +15,17 @@ pub struct EventChainGraph {
     id_map: HashMap<String, NodeIndex>,
 }
 
-#[derive(Deserialize)]
-struct GraphFixture {
-    events: Vec<EventNode>,
-    links: Vec<LinkFixture>,
+#[derive(Serialize, Deserialize)]
+pub struct GraphFixture {
+    pub events: Vec<EventNode>,
+    pub links: Vec<LinkFixture>,
 }
 
-#[derive(Deserialize)]
-struct LinkFixture {
-    from: String,
-    to: String,
-    edge: CausalEdge,
+#[derive(Serialize, Deserialize)]
+pub struct LinkFixture {
+    pub from: String,
+    pub to: String,
+    pub edge: CausalEdge,
 }
 
 #[derive(Serialize)]

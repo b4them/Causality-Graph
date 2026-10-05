@@ -3,7 +3,7 @@ use serde::{Serialize, Deserialize};
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub enum EventCategory {
 
-    Enviromental {
+    Environmental {
         disaster_type: String,
         duration_years: u32
     },

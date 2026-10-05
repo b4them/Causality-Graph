@@ -5,15 +5,64 @@
     <title>Event-Chain Knowledge Graph</title>
     <script src="https://d3js.org/d3.v7.min.js"></script>
     <style>
-        body { font-family: sans-serif; background: #f4f4f9; padding: 20px; }
-        #graph-canvas { width: 100%; height: 600px; background: white; border: 1px solid #ccc; border-radius: 8px; }
-        .node-label { font-size: 12px; pointer-events: none; }
+        body { font-family: sans-serif; background: #f4f4f9; padding: 20px; margin: 0; }
+        h1 { text-align: center; color: #333; }
+
+        #app-container {
+            display: flex;
+            gap: 20px;
+            max-width: 1200px;
+            margin: 0 auto;
+            height: 700px;
+        }
+
+        #graph-container {
+            flex: 7;
+            background: white;
+            border: 1px solid #ccc;
+            border-radius: 8px;
+            overflow: hidden;
+        }
+        #graph-canvas { width: 100%; height: 100%; }
+
+        #sidebar {
+            flex: 3;
+            background: white;
+            border: 1px solid #ccc;
+            border-radius: 8px;
+            padding: 20px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+        }
+
+        #side-title { margin-top: 0; color: #2c3e50; font-size: 24px; border-bottom: 2px solid #eee; padding-bottom: 10px; }
+        .meta-tag { display: inline-block; background: #eee; padding: 4px 8px; border-radius: 4px; font-size: 12px; font-weight: bold; margin-bottom: 15px; }
+        .detail-label { font-weight: bold; color: #7f8c8d; font-size: 14px; margin-top: 15px; }
+        .detail-value { font-size: 16px; color: #333; margin-bottom: 15px; }
+        .instruction { color: #999; font-style: italic; text-align: center; margin-top: 50% }
+
     </style>
 </head>
 <body>
     <h1>Historical Causal Chains</h1>
 
-    <svg id="graph-canvas"></svg>
+    <div id="app-container">
+            <div id="graph-container">
+                <svg id="graph-canvas"></svg>
+            </div>
+
+        <div id="sidebar">
+            <div id="default-msg" class="instruction">Click a node to view historical details.</div>
+            <div id="node-details" style="display: none;">
+                <h2 id="side-title"></h2>
+                <div id="side-year" class="meta-tag"></div>
+                <div id="side-category" class="meta-tag"></div>
+
+                <div class="detail-label">Specific Details:</div>
+                <div id="side-specifics" class="detail-value"></div>
+            </div>
+        </div>
+    </div>
+
 
     <!-- type="module" allows us to natively import the Wasm bindings -->
     <script type="module">
@@ -22,7 +71,7 @@
         async function run() {
             await init();
 
-            const response = await fetch('./fixtures/revolution.json');
+            const response = await fetch('./fixtures/generated_dataset.json');
             const jsonString = await response.text();
 
             const masterGraph = new EventChainGraph();
@@ -37,6 +86,32 @@
             const width = 800;
             const height = 600;
             const svg = d3.select("#graph-canvas").attr("viewBox", [0, 0, width, height]);
+
+            function drag(simulation) {
+                function dragstarted(event, d) {
+                    if (!event.active) simulation.alphaTarget(0.3).restart();
+
+                    d.fx = d.x;
+                    d.fy = d.y;
+                }
+
+                function dragged(event, d) {
+                    d.fx = event.x;
+                    d.fy = event.y;
+                }
+
+                function dragended(event, d) {
+                    if (!event.active) simulation.alphaTarget(0);
+
+                    d.fx = null;
+                    d.fy = null;
+                }
+
+                return d3.drag()
+                    .on("start", dragstarted)
+                    .on("drag", dragged)
+                    .on("end", dragended);
+            }
 
             const simulation = d3.forceSimulation(d3Data.nodes)
                 .force("link", d3.forceLink(d3Data.links).id(d => d.id).distance(150))
@@ -58,7 +133,59 @@
                 .attr("r", 12)
                 .attr("fill", "#e74c3c")
                 .attr("stroke", "#fff")
-                .attr("stroke-width", 2);
+                .attr("stroke-width", 2)
+                .call(drag(simulation))
+
+                .on("click", function(event, d) {
+
+                    document.getElementById("default-msg").style.display = "none";
+                    document.getElementById("node-details").style.display = "block";
+
+                    document.getElementById("side-title").innerText = d.title;
+                    document.getElementById("side-year").innerText = `Year: ${d.year}`;
+
+                    const specificsElement = document.getElementById("side-specifics");
+                    const categoryTag = document.getElementById("side-category");
+
+                    if (d.category.Political) {
+                        categoryTag.innerText = "Political";
+                        categoryTag.style.background = "#3498db";
+                        categoryTag.style.color = "white";
+                        specificsElement.innerText = d.category.Political.political_situation;
+                    }
+                    else if (d.category.Demographic) {
+                        categoryTag.innerText = "Demographic";
+                        categoryTag.style.background = "#e67e22"
+                        categoryTag.style.color = "white";
+                        specificsElement.innerHTML = `
+                            Volume: ${d.category.Demographic.shift_volume.toLocaleString()} people<br>
+                            Cause: ${d.category.Demographic.cause}<br>
+                            Type: ${d.category.Demographic.change_type}
+                        `;
+                    }
+                    else if (d.category.Economic) {
+                        categoryTag.innerText = "Economic";
+                        categoryTag.style.background = "#f0e522";
+                        categoryTag.style.color = "white";
+                        specificsElement.innerHTML = `
+                            Severity: ${d.category.Economic.severity_index.toLocaleString()} severity<br>
+                            Route: ${d.category.Economic.affected_trade_route}
+                        `;
+
+                    }
+                    else if (d.category.Environmental) {
+                        categoryTag.innerText = "Environmental";
+                        categoryTag.style.background = "#1ebd21";
+                        categoryTag.style.color = "white";
+                        specificsElement.innerHTML = `
+                            Type: ${d.category.Environmental.disaster_type}<br>
+                            Duration: ${d.category.Environmental.duration_years.toLocaleString()} years
+
+                        `;
+                    }
+                ;
+
+            })
 
             const labels = svg.append("g")
                 .selectAll("text")
