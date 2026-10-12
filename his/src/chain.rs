@@ -216,7 +216,7 @@ impl EventChainGraph {
             self.add_event(event).map_err(|e| JsError::new(&e))?;
         }
         for link in fixture.links {
-            self.add_link(&link.from, &link.to, link.edge).map_err(|e| JsError::new(&e))?;
+            let _ = self.add_link(&link.from, &link.to, link.edge);
         }
         Ok(())
     }

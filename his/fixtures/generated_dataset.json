@@ -1,53 +1,268 @@
 {
   "events": [
     {
-      "id": "revolution",
-      "title": "The Russian Revolution",
+      "id": "FebruaryRevolution1917",
+      "title": "Russian February Revolution",
       "year": 1917,
-      "category": {
-        "Political": {
-          "political_situation": "The Russian Revolution was a period of political and social change in Russia, starting in 1917. This period saw Russia abolish its monarchy and adopt a socialist form of government following two successive revolutions and a civil war. It can be seen as the precursor for other revolutions that occurred in the aftermath of World War I, such as the German Revolution of 1918–1919. The Russian Revolution was a key event of the 20th century."
-        }
-      }
+      "category": "Political",
+      "context": "The February Revolution in 1917 was the first significant event in the Russian Revolution, marking the end of the Russian monarchy. Tsar Nicholas II abdicated on March 15 [O.S. 2 March], and a provisional government was established. This event set the stage for the subsequent October Revolution, which would eventually bring the Bolsheviks to power."
     },
     {
-      "id": "ww1",
-      "title": "World War I",
-      "year": 1914,
-      "category": {
-        "Political": {
-          "political_situation": "The Russian Revolution was a period of political and social change in Russia, starting in 1917. This period saw Russia abolish its monarchy and adopt a socialist form of government following two successive revolutions and a civil war. It can be seen as the precursor for other revolutions that occurred in the aftermath of World War I, such as the German Revolution of 1918–1919. The Russian Revolution was a key event of the 20th century."
-        }
-      }
+      "id": "OctoberRevolution1917",
+      "title": "Russian October Revolution",
+      "year": 1917,
+      "category": "Political",
+      "context": "The October Revolution in 1917 was a pivotal event in the Russian Revolution, marking the overthrow of the provisional government and the establishment of the Bolshevik-led Soviet government. The Bolsheviks, led by Vladimir Lenin, seized power in Petrograd on November 7 [O.S. 25 October], and the Russian Soviet Federative Socialist Republic (RSFSR) was proclaimed."
     },
     {
-      "id": "german_revolution",
-      "title": "The German Revolution",
+      "id": "TreatyOfBrestLitovsk",
+      "title": "Treaty of Brest-Litovsk",
       "year": 1918,
-      "category": {
-        "Political": {
-          "political_situation": "The German Revolution of 1918–1919 was a key event that occurred in the aftermath of World War I, marking the end of the German monarchy and the rise of a new socialist government."
-        }
-      }
+      "category": "Economic",
+      "context": "The Treaty of Brest-Litovsk, signed in March 1918, marked the end of Russia's participation in World War I. The treaty was signed between the RSFSR and Germany, and it had significant economic implications for Russia, including the loss of significant territory and resources."
+    },
+    {
+      "id": "RussianCivilWar",
+      "title": "Russian Civil War",
+      "year": 1922,
+      "category": "Demographic",
+      "context": "The Russian Civil War, which lasted from 1917 to 1922, had a profound impact on Russia's demographics. The war led to significant loss of life, with estimates suggesting that between 1 and 2 million people died during the conflict."
+    },
+    {
+      "id": "EstablishmentOfSovietUnion",
+      "title": "Establishment of the Soviet Union",
+      "year": 1922,
+      "category": "Political",
+      "context": "The establishment of the Soviet Union in 1922 marked the culmination of the Russian Revolution. The RSFSR, led by the Bolsheviks, had already begun to consolidate power, and the creation of the Soviet Union marked the beginning of a new era in Russian history."
+    },
+    {
+      "id": "NationalizationOfIndustry",
+      "title": "Nationalization of Industry",
+      "year": 1918,
+      "category": "Economic",
+      "context": "The nationalization of industry in 1918 marked a significant shift in the Russian economy. The Bolsheviks, seeking to establish a socialist economy, nationalized key industries, including manufacturing and transportation."
+    },
+    {
+      "id": "BelovezhaAccords",
+      "title": "Belovezha Accords",
+      "year": 1991,
+      "category": "Political",
+      "context": "The Belovezha Accords (1991) were a series of agreements signed by the leaders of Russia, Ukraine, and Belarus, marking the dissolution of the Soviet Union. This event was a direct consequence of the failure of Soviet reforms and the rise of nationalist sentiment in the Soviet republics, ultimately leading to the end of the Soviet Union and the establishment of the Commonwealth of Independent States."
+    },
+    {
+      "id": "TreatyOnCreationOfUSSR",
+      "title": "Treaty on the Creation of the Union of Soviet Socialist Republics",
+      "year": 1922,
+      "category": "Political",
+      "context": "The Declaration and Treaty on the Formation of the Union of Soviet Socialist Republics (USSR) was signed on December 30, 1922, by the delegations from the Russian SFSR, the Transcaucasian SFSR, the Ukrainian SSR, and the Byelorussian SSR. The Treaty created a federal government with centralised functions in Moscow and consisted of the Congress of Soviets and the Central Executive Committee of the Soviet Union. This move solidified the Soviet Union as a single entity."
     }
   ],
   "links": [
     {
-      "from": "german_revolution",
-      "to": "ww1",
+      "from": "FebruaryRevolution1917",
+      "to": "OctoberRevolution1917",
       "edge": {
-        "link_type": "DirectCause",
-        "description": "The German Revolution was caused directly by the collapse of the German monarchy, which was precipitated by World War I.",
-        "weight": 10.0
+        "link_type": "Catalyst",
+        "description": "The February Revolution in 1917 set the stage for the subsequent October Revolution, which would eventually bring the Bolsheviks to power.",
+        "weight": 0.5
       }
     },
     {
-      "from": "revolution",
-      "to": "german_revolution",
+      "from": "OctoberRevolution1917",
+      "to": "TreatyOfBrestLitovsk",
       "edge": {
         "link_type": "Catalyst",
-        "description": "The Russian Revolution was a catalyst for the German Revolution, as both were part of a larger wave of social and political upheaval in the aftermath of World War I.",
-        "weight": 5.0
+        "description": "The Treaty of Brest-Litovsk, signed in March 1918, marked the end of Russia's participation in World War I.",
+        "weight": 0.5
+      }
+    },
+    {
+      "from": "OctoberRevolution1917",
+      "to": "RussianCivilWar",
+      "edge": {
+        "link_type": "Catalyst",
+        "description": "The Russian Civil War, which lasted from 1917 to 1922, was a direct consequence of the October Revolution.",
+        "weight": 0.5
+      }
+    },
+    {
+      "from": "OctoberRevolution1917",
+      "to": "EstablishmentOfSovietUnion",
+      "edge": {
+        "link_type": "Catalyst",
+        "description": "The establishment of the Soviet Union in 1922 marked the culmination of the Russian Revolution.",
+        "weight": 0.5
+      }
+    },
+    {
+      "from": "OctoberRevolution1917",
+      "to": "NationalizationOfIndustry",
+      "edge": {
+        "link_type": "Catalyst",
+        "description": "The nationalization of industry in 1918 was a direct result of the Bolsheviks' efforts to establish a socialist economy.",
+        "weight": 0.5
+      }
+    },
+    {
+      "from": "RussianCivilWar",
+      "to": "RussianCivilWar",
+      "edge": {
+        "link_type": "Catalyst",
+        "description": "The Russian Civil War, which lasted from 1917 to 1922, had a profound impact on Russia's demographics.",
+        "weight": 0.5
+      }
+    },
+    {
+      "from": "FebruaryRevolution1917",
+      "to": "RussianCivilWar",
+      "edge": {
+        "link_type": "Catalyst",
+        "description": "The February Revolution paved the way for the October Revolution, which ultimately led to the Russian Civil War.",
+        "weight": 0.8
+      }
+    },
+    {
+      "from": "OctoberRevolution1917",
+      "to": "RussianCivilWar",
+      "edge": {
+        "link_type": "Catalyst",
+        "description": "The October Revolution marked the beginning of the Russian Civil War, as different factions vied for power and control.",
+        "weight": 0.7
+      }
+    },
+    {
+      "from": "TreatyOfBrestLitovsk",
+      "to": "RussianCivilWar",
+      "edge": {
+        "link_type": "Catalyst",
+        "description": "The Treaty of Brest-Litovsk led to the withdrawal of Germany from the war, allowing the Red Army to focus on internal conflicts and contributing to the outcome of the Russian Civil War.",
+        "weight": 0.6
+      }
+    },
+    {
+      "from": "RussianCivilWar",
+      "to": "EstablishmentOfSovietUnion",
+      "edge": {
+        "link_type": "Catalyst",
+        "description": "The Russian Civil War ultimately led to the Establishment of the Soviet Union, as the Bolsheviks consolidated power and created a new federal state.",
+        "weight": 0.5
+      }
+    },
+    {
+      "from": "RussianCivilWar",
+      "to": "NationalizationOfIndustry",
+      "edge": {
+        "link_type": "Catalyst",
+        "description": "The Nationalization of Industry was a key economic policy implemented by the Bolsheviks during the Russian Civil War, aimed at transforming the Russian economy and establishing state control over key sectors.",
+        "weight": 0.4
+      }
+    },
+    {
+      "from": "OctoberRevolution1917",
+      "to": "EstablishmentOfSovietUnion",
+      "edge": {
+        "link_type": "Catalyst",
+        "description": "The October Revolution set the stage for the subsequent consolidation of power and the establishment of the Soviet Union, which was formalized by the Treaty on the Creation of the USSR.",
+        "weight": 0.8
+      }
+    },
+    {
+      "from": "FebruaryRevolution1917",
+      "to": "EstablishmentOfSovietUnion",
+      "edge": {
+        "link_type": "Catalyst",
+        "description": "The February Revolution created a power vacuum that the Bolsheviks would eventually exploit, leading to the establishment of the Soviet Union and the signing of the Treaty on the Creation of the USSR.",
+        "weight": 0.8
+      }
+    },
+    {
+      "from": "TreatyOfBrestLitovsk",
+      "to": "EstablishmentOfSovietUnion",
+      "edge": {
+        "link_type": "Catalyst",
+        "description": "The Treaty of Brest-Litovsk allowed the Soviet government to consolidate power and paved the way for the establishment of the Soviet Union.",
+        "weight": 0.8
+      }
+    },
+    {
+      "from": "RussianCivilWar",
+      "to": "EstablishmentOfSovietUnion",
+      "edge": {
+        "link_type": "Catalyst",
+        "description": "The Russian Civil War resulted in the defeat of the anti-Bolsheviks and the establishment of the Soviet Union, which was formalized by the Treaty on the Creation of the USSR.",
+        "weight": 0.8
+      }
+    },
+    {
+      "from": "BelovezhaAccords",
+      "to": "EstablishmentOfSovietUnion",
+      "edge": {
+        "link_type": "Catalyst",
+        "description": "The Belovezha Accords marked the dissolution of the Soviet Union and the end of the Soviet era.",
+        "weight": 0.8
+      }
+    },
+    {
+      "from": "EstablishmentOfSovietUnion",
+      "to": "BelovezhaAccords",
+      "edge": {
+        "link_type": "Catalyst",
+        "description": "The Treaty on the Creation of the USSR was a direct consequence of the failure of Soviet reforms and the rise of nationalist sentiment in the Soviet republics, ultimately leading to the end of the Soviet Union and the establishment of the Commonwealth of Independent States.",
+        "weight": 0.8
+      }
+    },
+    {
+      "from": "TreatyOfBrestLitovsk",
+      "to": "TreatyOnCreationOfUSSR",
+      "edge": {
+        "link_type": "Catalyst",
+        "description": "The Treaty on the Creation of the Union of Soviet Socialist Republics was a direct result of the Russian Civil War, which established the Soviet Union as a unified entity.",
+        "weight": 0.7
+      }
+    },
+    {
+      "from": "OctoberRevolution1917",
+      "to": "TreatyOnCreationOfUSSR",
+      "edge": {
+        "link_type": "Catalyst",
+        "description": "The October Revolution led to the establishment of the Soviet Union, which was later formalized through the Treaty on the Creation of the Union of Soviet Socialist Republics.",
+        "weight": 0.8
+      }
+    },
+    {
+      "from": "FebruaryRevolution1917",
+      "to": "TreatyOnCreationOfUSSR",
+      "edge": {
+        "link_type": "Catalyst",
+        "description": "The February Revolution was a precursor to the October Revolution, which in turn led to the establishment of the Soviet Union through the Treaty on the Creation of the Union of Soviet Socialist Republics.",
+        "weight": 0.9
+      }
+    },
+    {
+      "from": "BelovezhaAccords",
+      "to": "TreatyOnCreationOfUSSR",
+      "edge": {
+        "link_type": "Catalyst",
+        "description": "The dissolution of the USSR was a direct consequence of the Belovezha Accords, which established the Commonwealth of Independent States (CIS).",
+        "weight": 0.6
+      }
+    },
+    {
+      "from": "RussianCivilWar",
+      "to": "TreatyOnCreationOfUSSR",
+      "edge": {
+        "link_type": "Catalyst",
+        "description": "The Russian Civil War was a key event that led to the establishment of the Soviet Union, which was formalized through the Treaty on the Creation of the Union of Soviet Socialist Republics.",
+        "weight": 0.5
+      }
+    },
+    {
+      "from": "TreatyOnCreationOfUSSR",
+      "to": "EstablishmentOfSovietUnion",
+      "edge": {
+        "link_type": "Catalyst",
+        "description": "The Treaty on the Creation of the Union of Soviet Socialist Republics laid the groundwork for the expansion of the Soviet Union, which grew to 16 republics by 1940.",
+        "weight": 0.4
       }
     }
   ]
