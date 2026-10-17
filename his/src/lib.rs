@@ -1,5 +1,6 @@
 pub mod chain;
 pub mod events;
+pub mod api_models;
 
 use wasm_bindgen::prelude::*;
 
