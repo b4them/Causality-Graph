@@ -1,204 +1,181 @@
 {
   "events": [
     {
-      "id": "russian-revolution-1917",
-      "title": "February Revolution",
-      "year": 1917,
+      "id": "vienna_congress",
+      "title": "Congress of Vienna",
+      "year": 1814,
       "category": "Political",
-      "context": "The Russian Revolution began with the February Revolution in 1917, in the midst of World War I. With the German Empire inflicting defeats on the Eastern Front and increasing logistical problems causing shortages of bread and grain, the Russian Army was losing morale, with large-scale mutiny looming."
+      "context": "The Congress of Vienna was a series of international diplomatic meetings to discuss and agree upon a possible new layout of the European political and constitutional order after the downfall of the French emperor Napoleon Bonaparte. Participants were representatives of all European powers (other than the Ottoman Empire) and other stakeholders. The Congress was chaired by Austrian statesman Klemens von Metternich (Duke Metternich) and was held in Vienna from September 1814 to June 1815."
     },
     {
-      "id": "provisional-government-1917",
-      "title": "Provisional Government",
-      "year": 1917,
+      "id": "napoleon_defeat",
+      "title": "Napoleon's Defeat",
+      "year": 1814,
       "category": "Political",
-      "context": "The Provisional Government held state power in military and international affairs, whereas the network of Soviets held domestic power. The working and urban middle classes provided critical support to the Soviets."
+      "context": "Napoleon Bonaparte's defeat and surrender in May 1814 brought an end to 23 years of nearly continuous war. This event served as the immediate background for the Congress of Vienna."
     },
     {
-      "id": "bolhevik-popularity-1917",
-      "title": "Bolshevik Popularity",
-      "year": 1917,
+      "id": "waterloo_battle",
+      "title": "Battle of Waterloo",
+      "year": 1815,
       "category": "Political",
-      "context": "The Bolsheviks won popularity with a program promising peace, land, and bread: an end to the war, land for the peasantry, and ending famine. After assuming power, the Provisional Government continued fighting the war in spite of public opposition."
+      "context": "The Congress's agreement was signed nine days before Napoleon's final defeat at Waterloo on 18 June 1815. This event highlights the significance of the Congress of Vienna in shaping the post-Napoleonic European order."
     },
     {
-      "id": "october-revolution-1917",
-      "title": "October Revolution",
-      "year": 1917,
+      "id": "kingdom_of_netherlands",
+      "title": "Kingdom of the Netherlands",
+      "year": 1815,
       "category": "Political",
-      "context": "The Bolsheviks established their own government and proclaimed the establishment of the Russian Soviet Federative Socialist Republic (RSFSR). Under pressure from German military offensives, the Bolsheviks relocated the capital to Moscow."
+      "context": "The Congress of Vienna led to the creation of the new Kingdom of the Netherlands, which had been created just months before from the former Dutch Seven Provinces together with formerly Austrian territory, and was meant to serve as a buffer between the German Confederation and France."
     },
     {
-      "id": "red-terror-1918",
-      "title": "Red Terror",
-      "year": 1918,
+      "id": "treaty_of_vienna",
+      "title": "Treaty of Vienna",
+      "year": 1815,
       "category": "Political",
-      "context": "The Bolsheviks also established the Cheka, a secret police and revolutionary security service working to uncover, punish, and eliminate those considered to be 'enemies of the people' in a series of campaigns called the Red Terror."
+      "context": "The Congress of Vienna resulted in significant territorial gains for the United Kingdom, Prussia, Austrian Empire, and the Russian Empire, while France had to give up all of Napoleon's conquests."
     },
     {
-      "id": "russian-civil-war-1918",
-      "title": "Russian Civil War",
-      "year": 1918,
+      "id": "reactionary_settlement",
+      "title": "Reactionary Settlement",
+      "year": 1815,
       "category": "Political",
-      "context": "Russia erupted into a bloody civil war, which pitted the Reds (Bolsheviks) against an array of enemies, which included nationalist movements, anti-Bolshevik socialist parties, anarchists, monarchists and liberals; the latter two parties strongly supported the Russian White movement which was led mainly by right-leaning officers and seen as fighting for the restoration of the imperial order."
+      "context": "The Congress of Vienna was seen as a reactionary settlement for the benefit of traditional monarchs, suppressing national, democratic, and liberal movements in Europe."
     },
     {
-      "id": "red-army-1918",
-      "title": "Red Army",
-      "year": 1918,
+      "id": "seventh_coalition",
+      "title": "Seventh Coalition",
+      "year": 1815,
       "category": "Political",
-      "context": "The Bolshevik commissar Leon Trotsky began organizing workers' militias loyal to the Bolsheviks into the Red Army. While key events occurred in Moscow and Petrograd, every city in the empire was convulsed, including the provinces of national minorities, and in the rural areas peasants took over and redistributed land."
+      "context": "Upon Napoleon's return to power in March 1815, the beginning of the Hundred Days, many states that had previously opposed him formed the Seventh Coalition to oppose him again and hurriedly mobilised their armies."
     },
     {
-      "id": "soviet-union-1922",
-      "title": "Soviet Union",
-      "year": 1922,
+      "id": "battle_of_ligny",
+      "title": "Battle of Ligny",
+      "year": 1815,
       "category": "Political",
-      "context": "The RSFSR established Soviet power in Armenia, Azerbaijan, Byelorussia, Georgia, and Ukraine. Wartime cohesion and intervention from foreign powers prompted the RSFSR to begin unifying these nations under one flag and created the Soviet Union."
+      "context": "Napoleon planned to attack them separately, before they could link up and invade France with other members of the coalition. On 16 June, Napoleon successfully attacked the bulk of the Prussian Army at the Battle of Ligny with his main force, while a small portion of the French Imperial Army contested the Battle of Quatre Bras to prevent the Anglo-allied army from reinforcing the Prussians."
     },
     {
-      "id": "soviet-constitution-1922",
-      "title": "Soviet Constitution",
-      "year": 1922,
+      "id": "napoleon_abdication",
+      "title": "Napoleon's Abdication",
+      "year": 1815,
       "category": "Political",
-      "context": "The 1922 Soviet Constitution was adopted on January 31, 1922, marking a significant milestone in the development of the Soviet Union. The Constitution established the Soviet Union as a federal state, comprising 14 Soviet Socialist Republics, and enshrined the principles of socialism and the role of the Communist Party. The Constitution also introduced the concept of 'socialist federalism', which aimed to balance the power between the central government and the republics."
+      "context": "The defeat at Waterloo marked the end of Napoleon's Hundred Days return from exile. It precipitated Napoleon's second and definitive abdication as Emperor of the French and ended the First French Empire."
     },
     {
-      "id": "new-economic-policy-1922",
-      "title": "New Economic Policy",
-      "year": 1922,
-      "category": "Economic",
-      "context": "The New Economic Policy (NEP) was introduced in 1922, marking a significant shift in the Soviet Union's economic policy. The NEP allowed for limited private enterprise and the reintroduction of markets, in an effort to stimulate economic growth and recovery. The policy was introduced by Lenin, who recognized the need for a more pragmatic approach to economic development."
-    },
-    {
-      "id": "soviet-census-1922",
-      "title": "Soviet Census",
-      "year": 1922,
+      "id": "paris_occupation",
+      "title": "Occupation of Paris",
+      "year": 1815,
       "category": "Demographic",
-      "context": "The 1922 Soviet Census revealed significant demographic changes in the Soviet Union. The census showed that the population of the Soviet Union had increased by 10% since the 1897 census, with the majority of the population living in rural areas. The census also highlighted the significant impact of the Russian Civil War on the population, with many people displaced or killed during the conflict."
+      "context": "Coalition forces entered Paris on 7 July, marking the end of the First French Empire."
     },
     {
-      "id": "13th-congress-cpsu-1922",
-      "title": "13th Congress of the Communist Party of the Soviet Union",
-      "year": 1922,
+      "id": "pax_britannica",
+      "title": "Pax Britannica",
+      "year": 1815,
       "category": "Political",
-      "context": "The 13th Congress of the Communist Party of the Soviet Union was held in January 1922, marking a significant milestone in the development of the Soviet Union. The Congress saw the election of Joseph Stalin as General Secretary of the Communist Party, a position that would give him significant influence over Soviet politics. The Congress also saw the introduction of the concept of 'socialist realism', which would become a key aspect of Soviet cultural policy."
-    },
-    {
-      "id": "soviet-economic-crisis-1922",
-      "title": "Soviet Economic Crisis",
-      "year": 1922,
-      "category": "Economic",
-      "context": "The Soviet Union's economy continued to struggle in 1922, with widespread famine and economic hardship. The government responded by introducing a series of economic reforms, including the introduction of a new currency and the establishment of a central bank. The reforms aimed to stabilize the economy and stimulate growth, but they ultimately failed to address the underlying structural issues."
+      "context": "The defeat at Waterloo set a historical milestone between serial European wars and decades of relative peace, often referred to as the Pax Britannica."
     }
   ],
   "links": [
     {
-      "from": "russian-revolution-1917",
-      "to": "provisional-government-1917",
+      "from": "napoleon_defeat",
+      "to": "vienna_congress",
       "edge": {
         "link_type": "Catalyst",
-        "description": "The February Revolution led to the establishment of the Provisional Government, which held state power in military and international affairs.",
+        "description": "The Congress of Vienna was a direct response to Napoleon's defeat and surrender in May 1814, which brought an end to 23 years of nearly continuous war.",
         "weight": 0.8
       }
     },
     {
-      "from": "provisional-government-1917",
-      "to": "bolhevik-popularity-1917",
+      "from": "vienna_congress",
+      "to": "kingdom_of_netherlands",
       "edge": {
         "link_type": "Catalyst",
-        "description": "The Provisional Government continued fighting the war in spite of public opposition, which led to the Bolsheviks gaining popularity.",
+        "description": "The Congress of Vienna led to the creation of the new Kingdom of the Netherlands, which had been created just months before from the former Dutch Seven Provinces together with formerly Austrian territory, and was meant to serve as a buffer between the German Confederation and France.",
         "weight": 0.7
       }
     },
     {
-      "from": "bolhevik-popularity-1917",
-      "to": "october-revolution-1917",
+      "from": "vienna_congress",
+      "to": "treaty_of_vienna",
       "edge": {
         "link_type": "Catalyst",
-        "description": "The Bolsheviks' popularity led to the October Revolution, which established the Bolsheviks' own government and proclaimed the establishment of the RSFSR.",
+        "description": "The Congress of Vienna resulted in significant territorial gains for the United Kingdom, Prussia, Austrian Empire, and the Russian Empire, while France had to give up all of Napoleon's conquests.",
         "weight": 0.9
       }
     },
     {
-      "from": "october-revolution-1917",
-      "to": "red-terror-1918",
+      "from": "vienna_congress",
+      "to": "reactionary_settlement",
       "edge": {
         "link_type": "Catalyst",
-        "description": "The October Revolution led to the establishment of the Cheka, a secret police and revolutionary security service.",
+        "description": "The Congress of Vienna was seen as a reactionary settlement for the benefit of traditional monarchs, suppressing national, democratic, and liberal movements in Europe.",
         "weight": 0.6
       }
     },
     {
-      "from": "october-revolution-1917",
-      "to": "red-army-1918",
+      "from": "vienna_congress",
+      "to": "waterloo_battle",
       "edge": {
         "link_type": "Catalyst",
-        "description": "The October Revolution led to the establishment of the Red Army, which was organized by Leon Trotsky.",
-        "weight": 0.8
-      }
-    },
-    {
-      "from": "october-revolution-1917",
-      "to": "russian-civil-war-1918",
-      "edge": {
-        "link_type": "Catalyst",
-        "description": "The Russian Civil War was a direct consequence of the October Revolution, which pitted the Reds (Bolsheviks) against an array of enemies.",
-        "weight": 0.9
-      }
-    },
-    {
-      "from": "russian-civil-war-1918",
-      "to": "soviet-union-1922",
-      "edge": {
-        "link_type": "Catalyst",
-        "description": "The Russian Civil War led to the establishment of the Soviet Union, which unified the nations of Armenia, Azerbaijan, Byelorussia, Georgia, and Ukraine.",
-        "weight": 0.8
-      }
-    },
-    {
-      "from": "soviet-union-1922",
-      "to": "soviet-constitution-1922",
-      "edge": {
-        "link_type": "Catalyst",
-        "description": "The adoption of the Soviet Constitution in 1922 was a direct result of the Bolsheviks' desire to establish a stable and legitimate government in the Soviet Union. The Constitution enshrined the principles of socialism and the role of the Communist Party, providing a framework for the development of the Soviet Union.",
-        "weight": 0.8
-      }
-    },
-    {
-      "from": "soviet-union-1922",
-      "to": "new-economic-policy-1922",
-      "edge": {
-        "link_type": "Catalyst",
-        "description": "The introduction of the New Economic Policy in 1922 was a response to the economic crisis facing the Soviet Union. The policy allowed for limited private enterprise and the reintroduction of markets, in an effort to stimulate economic growth and recovery.",
-        "weight": 0.7
-      }
-    },
-    {
-      "from": "soviet-union-1922",
-      "to": "soviet-census-1922",
-      "edge": {
-        "link_type": "Catalyst",
-        "description": "The 1922 Soviet Census revealed significant demographic changes in the Soviet Union, which had a direct impact on the government's policies. The census showed that the population of the Soviet Union had increased by 10% since the 1897 census, with the majority of the population living in rural areas.",
-        "weight": 0.6
-      }
-    },
-    {
-      "from": "soviet-union-1922",
-      "to": "13th-congress-cpsu-1922",
-      "edge": {
-        "link_type": "Catalyst",
-        "description": "The 13th Congress of the Communist Party of the Soviet Union in 1922 saw the election of Joseph Stalin as General Secretary of the Communist Party, a position that would give him significant influence over Soviet politics. The Congress also saw the introduction of the concept of 'socialist realism', which would become a key aspect of Soviet cultural policy.",
+        "description": "The Congress of Vienna's agreement was signed nine days before Napoleon's final defeat at Waterloo on 18 June 1815.",
         "weight": 0.5
       }
     },
     {
-      "from": "soviet-union-1922",
-      "to": "soviet-economic-crisis-1922",
+      "from": "waterloo_battle",
+      "to": "napoleon_abdication",
       "edge": {
         "link_type": "Catalyst",
-        "description": "The Soviet economic crisis in 1922 was a direct result of the government's policies, including the introduction of the New Economic Policy. The crisis had a significant impact on the population, with widespread famine and economic hardship.",
-        "weight": 0.4
+        "description": "The Battle of Waterloo was the decisive engagement of the Waterloo campaign and Napoleon's last. It was the second-bloodiest single day battle of the Napoleonic Wars, after Borodino.",
+        "weight": 0.8
+      }
+    },
+    {
+      "from": "waterloo_battle",
+      "to": "napoleon_abdication",
+      "edge": {
+        "link_type": "Catalyst",
+        "description": "The defeat at Waterloo marked the end of Napoleon's Hundred Days return from exile. It precipitated Napoleon's second and definitive abdication as Emperor of the French and ended the First French Empire.",
+        "weight": 0.8
+      }
+    },
+    {
+      "from": "waterloo_battle",
+      "to": "paris_occupation",
+      "edge": {
+        "link_type": "Catalyst",
+        "description": "Coalition forces entered Paris on 7 July, marking the end of the First French Empire.",
+        "weight": 0.8
+      }
+    },
+    {
+      "from": "waterloo_battle",
+      "to": "pax_britannica",
+      "edge": {
+        "link_type": "Catalyst",
+        "description": "The defeat at Waterloo set a historical milestone between serial European wars and decades of relative peace, often referred to as the Pax Britannica.",
+        "weight": 0.8
+      }
+    },
+    {
+      "from": "battle_of_ligny",
+      "to": "waterloo_battle",
+      "edge": {
+        "link_type": "Catalyst",
+        "description": "Napoleon planned to attack them separately, before they could link up and invade France with other members of the coalition.",
+        "weight": 0.8
+      }
+    },
+    {
+      "from": "seventh_coalition",
+      "to": "waterloo_battle",
+      "edge": {
+        "link_type": "Catalyst",
+        "description": "The Seventh Coalition was formed to oppose Napoleon again and hurriedly mobilised their armies.",
+        "weight": 0.8
       }
     }
   ]

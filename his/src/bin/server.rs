@@ -1,18 +1,47 @@
 use axum::{
     routing::{post, delete},
     Router, Json, http::StatusCode,
+    extract::State,
 };
-use std::fs::File;
-use std::path::Path;
+use sqlx::{sqlite::SqlitePoolOptions, SqlitePool, Row};
 use tower_http::services::ServeDir;
-use his::chain::GraphFixture;
+use his::chain::{GraphFixture, LinkFixture};
+use his::events::{EventNode, CausalEdge, LinkType};
 use his::api_models::*;
 
 #[tokio::main]
 async fn main() {
+
+    let pool = SqlitePoolOptions::new()
+        .connect("sqlite://graph.db?mode=rwc")
+        .await
+        .unwrap();
+
+    sqlx::query("
+        CREATE TABLE IF NOT EXISTS events (
+            id TEXT PRIMARY KEY,
+            title TEXT NOT NULL,
+            year INTEGER NOT NULL,
+            category TEXT NOT NULL,
+            context TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS links (
+            from_id TEXT NOT NULL,
+            to_id TEXT NOT NULL,
+            link_type TEXT NOT NULL,
+            description TEXT NOT NULL,
+            weight REAL NOT NULL,
+            PRIMARY KEY (from_id, to_id),
+            FOREIGN KEY (from_id) REFERENCES events(id),
+            FOREIGN KEY (to_id) REFERENCES events(id)
+        );
+    ").execute(&pool).await.unwrap();
+
     let app = Router::new()
+        .route("/api/graph", axum::routing::get(get_graph))
         .route("/api/expand", post(expand_graph))
         .route("/api/reset", delete(reset_graph))
+        .with_state(pool)
         .fallback_service(ServeDir::new("."));
 
     println!("Server running on http://localhost:3000");
@@ -21,7 +50,7 @@ async fn main() {
     axum::serve(listener, app).await.unwrap();
 }
 
-async fn expand_graph(Json(payload): Json<ExpandRequest>) -> StatusCode {
+async fn expand_graph(State(pool): State<SqlitePool>, Json(payload): Json<ExpandRequest>) -> Result<StatusCode, StatusCode> {
     println!("Recieved request to expand graph using anchor: {}", payload.topic);
     let client = reqwest::Client::new();
 
@@ -41,17 +70,17 @@ async fn expand_graph(Json(payload): Json<ExpandRequest>) -> StatusCode {
         .header("User-Agent", "EventChainKnowledgeGraph/1.0 (learning_project)")
         .send().await {
             Ok(res) => res,
-            Err(_) => return StatusCode::INTERNAL_SERVER_ERROR,
+            Err(_) => return Err(StatusCode::INTERNAL_SERVER_ERROR),
     };
 
     let search_data: WikiSearchResponse = match search_res.json().await {
         Ok(data) => data,
-        Err(_) => return StatusCode::INTERNAL_SERVER_ERROR,
+        Err(_) => return Err(StatusCode::INTERNAL_SERVER_ERROR),
     };
 
     if search_data.query.search.is_empty() {
         eprintln!("Wikipedia found no artciles matching '{}'.", search_query);
-        return StatusCode::NOT_FOUND;
+        return Err(StatusCode::NOT_FOUND);
     }
 
     let official_title = search_data.query.search[0].title.clone();
@@ -69,18 +98,49 @@ async fn expand_graph(Json(payload): Json<ExpandRequest>) -> StatusCode {
     let wiki_data: WikiResponse = extract_res.json().await.unwrap();
     let page = &wiki_data.query.pages[0];
 
-    let filepath = "fixtures/generated_dataset.json";
-    let mut master_fixture: GraphFixture = if Path::new(filepath).exists() {
-        let file = File::open(filepath).unwrap();
-        serde_json::from_reader(file).unwrap_or(GraphFixture { events: vec![], links: vec![] })
-    } else {
-        GraphFixture { events: vec![], links: vec![] }
-    };
 
-    let existing_nodes: String = master_fixture.events.iter()
-        .map(|e| format!("- ID: {}, Title: '{}'", e.id, e.title))
-        .collect::<Vec<String>>()
-        .join("\n");
+    let anchor_record = sqlx::query("SELECT id, title FROM events WHERE title = ?")
+        .bind(&anchor_event)
+        .fetch_optional(&pool)
+        .await
+        .unwrap_or_default();
+
+    let existing_nodes: String = if let Some(row) = anchor_record {
+        let anchor_id: String = row.get("id");
+
+        let neighbor_rows = sqlx::query(
+            "SELECT DISTINCT e.id, e.title, e.context 
+             FROM events e
+             JOIN links l ON e.id = l.from_id OR e.id = l.to_id
+             WHERE (l.from_id = ? OR l.to_id = ?) AND e.id != ?
+             LIMIT 15"
+        )
+        .bind(&anchor_id)
+        .bind(&anchor_id)
+        .bind(&anchor_id)
+        .fetch_all(&pool)
+        .await
+        .unwrap_or_default();
+
+        neighbor_rows.into_iter()
+            .map(|r| format!("- ID: {}, Title: '{}'\n  Historical Context: {}", 
+                r.get::<String, _>("id"), 
+                r.get::<String, _>("title"),
+                r.get::<String, _>("context")
+            ))
+            .collect::<Vec<String>>()
+            .join("\n\n")
+    } else {
+        let fallback_rows = sqlx::query("SELECT id, title FROM events ORDER BY RANDOM() LIMIT 20")
+            .fetch_all(&pool)
+            .await
+            .unwrap_or_default();
+
+        fallback_rows.into_iter()
+            .map(|r| format!("- ID: {}, Title: '{}'", r.get::<String, _>("id"), r.get::<String, _>("title")))
+            .collect::<Vec<String>>()
+            .join("\n")
+    };
 
     let existing_context = if existing_nodes.is_empty() {
         "No existing events in the graph yet.".to_string()
@@ -163,7 +223,7 @@ async fn expand_graph(Json(payload): Json<ExpandRequest>) -> StatusCode {
         .json(&ollama_payload)
         .send().await {
             Ok(res) => res,
-            Err(_) => return StatusCode::INTERNAL_SERVER_ERROR,
+            Err(_) => return Err(StatusCode::INTERNAL_SERVER_ERROR),
     };
 
     let ollama_data: OllamaResponse = ollama_res.json().await.unwrap();
@@ -175,25 +235,81 @@ async fn expand_graph(Json(payload): Json<ExpandRequest>) -> StatusCode {
 
     fixture.events.retain(|event| linked_ids.contains(&event.id));
 
-    for new_event in fixture.events {
-        if !master_fixture.events.iter().any(|e| e.id == new_event.id) {
-            master_fixture.events.push(new_event);
-        }
+    for event in fixture.events {
+        let _ = sqlx::query("INSERT OR IGNORE INTO events (id, title, year, category, context) VALUES (?, ?, ?, ?, ?)")
+            .bind(event.id)
+            .bind(event.title)
+            .bind(event.year)
+            .bind(event.category)
+            .bind(event.context)
+            .execute(&pool)
+            .await
+            .map_err(|e| {
+                eprintln!("DB Error: {}", e);
+                StatusCode::INTERNAL_SERVER_ERROR
+        })?;
     }
-    master_fixture.links.extend(fixture.links);
 
-    let file = File::create(filepath).unwrap();
-    serde_json::to_writer_pretty(file, &master_fixture).unwrap();
+    for link in fixture.links {
+        let link_type_str = match link.edge.link_type {
+            LinkType::DirectCause => "DirectCause",
+            LinkType::Catalyst => "Catalyst",
+            LinkType::Disruption => "Disruption",
+        };
+
+        let _ = sqlx::query("INSERT OR IGNORE INTO links (from_id, to_id, link_type, description, weight) VALUES (?, ?, ?, ?, ?)")
+            .bind(link.from)
+            .bind(link.to)
+            .bind(link_type_str)
+            .bind(link.edge.description)
+            .bind(link.edge.weight)
+            .execute(&pool)
+            .await;
+    }
 
     println!("Graph Sucessfully expanded with {}!", anchor_event);
+    Ok(StatusCode::OK)
+}
+
+async fn reset_graph(State(pool): State<SqlitePool>) -> StatusCode {
+    let _ = sqlx::query("DELETE FROM links").execute(&pool).await;
+    let _ = sqlx::query("DELETE FROM events").execute(&pool).await;
+
+    println!("Master graph deleted from database.");
     StatusCode::OK
 }
 
-async fn reset_graph() -> StatusCode {
-    let filepath = "fixtures/generated_dataset.json";
-    if std::path::Path::new(filepath).exists() {
-        let _ = std::fs::remove_file(filepath);
-        println!("Master graph deleted.");
-    }
-    StatusCode::OK
+async fn get_graph(State(pool): State<SqlitePool>) -> Json<GraphFixture> {
+    let events_records = sqlx::query("SELECT id, title, year, category, context FROM events")
+        .fetch_all(&pool)
+        .await
+        .unwrap_or_default();
+
+    let events = events_records.into_iter().map(|row| EventNode {
+        id: row.get("id"),
+        title: row.get("title"),
+        year: row.get("year"),
+        category: row.get("category"),
+        context: row.get("context"),
+    }).collect();
+
+    let links_records = sqlx::query("SELECT from_id, to_id, link_type, description, weight FROM links")
+        .fetch_all(&pool)
+        .await
+        .unwrap_or_default();
+
+    let links = links_records.into_iter().map(|row| LinkFixture {
+        from: row.get("from_id"),
+        to: row.get("to_id"),
+        edge: CausalEdge {
+            link_type: match row.get::<String, _>("link_type").as_str() {
+                "Catalyst" => LinkType::Catalyst,
+                "Disruption" => LinkType::Disruption,
+                _ => LinkType::DirectCause,
+            },
+            description: row.get("description"),
+            weight: row.get::<f64, _>("weight") as f32,        }
+    }).collect();
+
+    Json(GraphFixture { events, links })
 }

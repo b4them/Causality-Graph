@@ -2,16 +2,16 @@ use std::collections::{HashMap, HashSet, VecDeque};
 use petgraph::graph::{DiGraph, NodeIndex};
 use petgraph::Direction;
 use petgraph::visit::EdgeRef;
-use petgraph::algo::tarjan_scc;
+use petgraph::algo::{tarjan_scc, astar};
 use crate::events::{EventNode, CausalEdge};
 use serde::{Deserialize, Serialize};
 use std::fs;
+use std::rc::Rc;
 use wasm_bindgen::prelude::*;
 
 #[wasm_bindgen]
 pub struct EventChainGraph {
-
-    graph: DiGraph<EventNode, CausalEdge>,
+    graph: DiGraph<Rc<EventNode>, CausalEdge>,
     id_map: HashMap<String, NodeIndex>,
 }
 
@@ -37,7 +37,7 @@ struct D3Link{
 
 #[derive(Serialize)]
 struct D3Graph{
-    nodes: Vec<EventNode>,
+    nodes: Vec<Rc<EventNode>>,
     links: Vec<D3Link>,
 }
 
@@ -50,7 +50,7 @@ impl EventChainGraph {
         }
     }
 
-    pub fn add_event(&mut self, event: EventNode) -> Result<NodeIndex, String> {
+    pub fn add_event(&mut self, event: Rc<EventNode>) -> Result<NodeIndex, String> {
 
         let id = event.id.clone();
 
@@ -83,6 +83,7 @@ impl EventChainGraph {
         self.id_map
             .get(id)
             .and_then(|&idx| self.graph.node_weight(idx))
+            .map(|rc| rc.as_ref())
     }
 
     pub fn get_downstream_events(&self, from_id: &str) -> Result<Vec<(&EventNode, &CausalEdge)>, String> {
@@ -95,7 +96,7 @@ impl EventChainGraph {
             .filter_map(|edge_ref| {
                 let target_node = self.graph.node_weight(edge_ref.target())?;
                 let edge_data = edge_ref.weight();
-                Some((target_node, edge_data))
+                Some((target_node.as_ref(), edge_data))
             })
             .collect();
         Ok(consequences)
@@ -115,7 +116,7 @@ impl EventChainGraph {
         while let Some((current_idx, depth)) = queue.pop_front() {
             if depth > 0 {
                 if let Some(node) = self.graph.node_weight(current_idx) {
-                    cascade.push((node, depth));
+                    cascade.push((node.as_ref(), depth));
                 }
             }
 
@@ -140,7 +141,7 @@ impl EventChainGraph {
             .map_err(|e| format!("Failed to parse JSON: {}", e))?;
 
         for event in fixture.events {
-            graph.add_event(event)?;
+            graph.add_event(Rc::new(event))?;
         }
 
         for link in fixture.links {
@@ -160,6 +161,7 @@ impl EventChainGraph {
                 let loop_nodes: Vec<&EventNode> = component
                     .into_iter()
                     .filter_map(|idx| self.graph.node_weight(idx))
+                    .map(|rc| rc.as_ref())
                     .collect();
 
                 loops.push(loop_nodes);
@@ -174,7 +176,7 @@ impl EventChainGraph {
 
         for node in self.graph.node_weights() {
             if node.year >= start_year && node.year <= end_year {
-                let _ = pruned.add_event(node.clone());
+                let _ = pruned.add_event(Rc::clone(node));
             }
         }
 
@@ -213,7 +215,7 @@ impl EventChainGraph {
             .map_err(|e| JsError::new(&format!("JSON Parse Error: {}", e)))?;
 
         for event in fixture.events {
-            self.add_event(event).map_err(|e| JsError::new(&e))?;
+            self.add_event(Rc::new(event)).map_err(|e| JsError::new(&e))?;
         }
         for link in fixture.links {
             let _ = self.add_link(&link.from, &link.to, link.edge);
@@ -252,7 +254,7 @@ impl EventChainGraph {
         let mut links = Vec::new();
 
         for node in self.graph.node_weights() {
-            nodes.push(node.clone());
+            nodes.push(Rc::clone(node));
         }
         for edge in self.graph.edge_references() {
             if let (Some(source_node), Some(target_node)) = (
@@ -270,5 +272,35 @@ impl EventChainGraph {
 
         serde_wasm_bindgen::to_value(&d3_data)
             .map_err(|e| JsError::new(&e.to_string()))
+    }
+
+    #[wasm_bindgen]
+    pub fn shortest_path_wasm(&self, from_id: &str, to_id: &str) -> Result<JsValue, JsError> {
+        let start_idx = self.id_map.get(from_id)
+            .ok_or_else(|| JsError::new("Start ID not found"))?;
+        let end_idx = self.id_map.get(to_id)
+            .ok_or_else(|| JsError::new("End ID not found"))?;
+
+        let path = astar(
+            &self.graph,
+            *start_idx,
+            |finish| finish == *end_idx,
+            |_| 1.0,
+            |_| 0.0,
+        );
+
+        match path {
+            Some((_cost, node_indices)) => {
+                let path_ids: Vec<String> = node_indices.into_iter()
+                    .filter_map(|idx| self.graph.node_weight(idx))
+                    .map(|node| node.id.clone())
+                    .collect();
+
+                serde_wasm_bindgen::to_value(&path_ids).map_err(|e| JsError::new(&e.to_string()))
+            },
+            None => {
+                serde_wasm_bindgen::to_value(&Vec::<String>::new()).map_err(|e| JsError::new(&e.to_string()))
+            }
+        }
     }
 }

@@ -62,6 +62,10 @@
         <button id="reset-view-btn" style="padding: 8px 16px; background: #e74c3c; color: white; border: none; border-radius: 4px; cursor: pointer; font-weight: bold;">Clear Graph</button>
 
         <div style="border-left: 2px solid #ccc; height: 30px; margin: 0 10px;"></div>
+        <button id="loops-btn" style="padding: 8px 16px; background: #8e44ad; color: white; border: none; border-radius: 4px; cursor: pointer; font-weight: bold;">Highlight Loops</button>
+        <div style="font-size: 13px; color: #666; margin-left: 10px; margin-top: 8px;">(Shift+Click two nodes for Shortest Path)</div>
+
+        <div style="border-left: 2px solid #ccc; height: 30px; margin: 0 10px;"></div>
         <input type="number" id="start-year" value="1800" style="padding: 8px; width: 70px; border-radius: 4px; border: 1px solid #ccc;">
         <span style="font-weight: bold; color: #555; position: relative; top: 8px;">to</span>
         <input type="number" id="end-year" value="2000" style="padding: 8px; width: 70px; border-radius: 4px; border: 1px solid #ccc;">
@@ -93,8 +97,10 @@
         async function run() {
             await init();
 
-            const masterGraph = new EventChainGraph();
-            const response = await fetch('./fixtures/generated_dataset.json?v=' + new Date().getTime());
+            let masterGraph = new EventChainGraph();
+            let currentViewGraph = null;
+            let pathNodes = [];
+            const response = await fetch('/api/graph');
 
             if (response.ok) {
                 const jsonString = await response.text();
@@ -143,8 +149,8 @@
                 const start = parseInt(document.getElementById("start-year").value) || -3000;
                 const end = parseInt(document.getElementById("end-year").value) || new Date().getFullYear();
 
-                const viewGraph = masterGraph.prune_year_wasm(start, end);
-                const d3Data = viewGraph.export_for_d3();
+                currentViewGraph = masterGraph.prune_year_wasm(start, end);
+                const d3Data = currentViewGraph.export_for_d3();
 
                 const simulation = d3.forceSimulation(d3Data.nodes)
                     .force("link", d3.forceLink(d3Data.links).id(d => d.id).distance(220))
@@ -192,6 +198,63 @@
                         document.getElementById("side-title").innerText = d.title;
                         document.getElementById("side-year").innerText = `Year: ${d.year}`;
 
+                        if (event.shiftKey) {
+                            pathNodes.push(d.id);
+                            d3.select(this).attr("stroke", "#f1c40f").attr("stroke-width", 4);
+                            if (pathNodes.length === 2) {
+                                const path = currentViewGraph.shortest_path_wasm(pathNodes[0], pathNodes[1]);
+                                if (path.length > 0) {
+                                    node.attr("opacity", n => path.includes(n.id) ? 1 : 0.2)
+                                        .attr("stroke", n => path.includes(n.id) ? "#f1c40f" : "#fff");
+
+                                    link.attr("stroke", l => {
+                                        const sIdx = path.indexOf(l.source.id);
+                                        const tIdx = path.indexOf(l.target.id);
+                                        return (sIdx !== -1 && tIdx !== -1 && Math.abs(sIdx - tIdx) === 1) ? "#f1c40f" : "#999";
+                                    }).attr("stroke-width", l => {
+                                        const sIdx = path.indexOf(l.source.id);
+                                        const tIdx = path.indexOf(l.target.id);
+                                        return (sIdx !== -1 && tIdx !== -1 && Math.abs(sIdx - tIdx) === 1) ? 6 : 2;
+                                    }).attr("opacity", l => {
+                                        const sIdx = path.indexOf(l.source.id);
+                                        const tIdx = path.indexOf(l.target.id);
+                                        return (sIdx !== -1 && tIdx !== -1 && Math.abs(sIdx - tIdx) === 1) ? 1 : 0.2;
+                                    });
+
+                                    document.getElementById("default-msg").style.display = "none";
+                                    document.getElementById("node-details").style.display = "block";
+                                    document.getElementById("side-title").innerText = "Causal Journey";
+                                    document.getElementById("side-year").innerText = `${path.length - 1} Degrees of Separation`;
+
+                                    let chainHtml = "<ul style='list-style-type: none; padding: 0;'>";
+                                    for (let i = 0; i < path.length - 1; i++) {
+                                        const stepSource = path[i];
+                                        const stepTarget = path[i+1];
+                                        const edgeData = d3Data.links.find(l => l.source.id === stepSource && l.target.id === stepTarget);
+
+                                        chainHtml += `<li style="margin-bottom: 15px;">
+                                            <div style="font-weight: bold; font-size: 1.1em; color: #2980b9;">${stepSource}</div>
+                                            <div style="margin-top: 5px; padding-left: 10px; border-left: 2px solid #ccc; font-size: 0.9em; color: #555;">
+                                                <em>${edgeData ? edgeData.edge.link_type : 'Connection'}</em>: ${edgeData ? edgeData.edge.description : 'Data missing'}
+                                            </div>
+                                            <div style="text-align: center; color: #ccc; margin-top: 5px;">↓</div>
+                                        </li>`;
+                                    }
+                                    chainHtml += `<li><div style="font-weight: bold; font-size: 1.1em; color: #c0392b;">${path[path.length - 1]}</div></li></ul>`;
+
+                                    document.getElementById("side-specifics").innerHTML = chainHtml;
+                                } else {
+                                    alert("No causal chain found between these events in the current timeline.");
+                                }
+                                pathNodes = [];
+                            }
+                            return;
+                        }
+
+                        pathNodes = [];
+                        node.attr("opacity", 1).attr("stroke", "#fff").attr("stroke-width", 2);
+                        link.attr("stroke", "#999").attr("stroke-width", 5).attr("opacity", 0.6);
+
                         const categoryTag = document.getElementById("side-category");
                         categoryTag.innerText = d.category;
                         if (d.category === "Political") {
@@ -223,7 +286,22 @@
                             });
 
                             if (response.ok) {
-                                window.location.reload();
+                                const newGraphRes = await fetch('/api/graph');
+                                if (newGraphRes.ok) {
+                                    const newJson = await newGraphRes.text();
+
+                                    masterGraph = new EventChainGraph(); 
+                                    if (newJson.trim() !== "") {
+                                        masterGraph.load_from_str(newJson);
+                                    }
+
+                                    renderView();
+
+                                    const defaultMsg = document.getElementById("default-msg");
+                                    defaultMsg.innerHTML = "Click a node to view historical details.";
+                                } else {
+                                    defaultMsg.innerHTML = `<span style="color: red;">Failed to fetch updated graph.</span>`;
+                                }
                             } else {
                                 defaultMsg.innerHTML = `<span style="color: red;">Server failed to expand node. Check terminal.</span>`;
                             }
@@ -280,7 +358,22 @@
                         body: JSON.stringify({ topic: topic, year: null })
                     });
                     if (response.ok) {
-                        window.location.reload();
+                        const newGraphRes = await fetch('/api/graph');
+                        if (newGraphRes.ok) {
+                            const newJson = await newGraphRes.text();
+
+                            masterGraph = new EventChainGraph(); 
+                            if (newJson.trim() !== "") {
+                                masterGraph.load_from_str(newJson);
+                            }
+
+                            renderView();
+
+                            const defaultMsg = document.getElementById("default-msg");
+                            defaultMsg.innerHTML = "Click a node to view historical details.";
+                        } else {
+                            defaultMsg.innerHTML = `<span style="color: red;">Failed to fetch updated graph.</span>`;
+                        }
                     } else {
                         defaultMsg.innerHTML = `<span style="color: red;">Server failed to seed node. Check terminal for Wikipedia/LLM errors.</span>`;
                     }
@@ -294,6 +387,28 @@
                     event.preventDefault();
                     document.getElementById("seed-btn").click();
                 }
+            });
+
+            document.getElementById("loops-btn").addEventListener("click", () => {
+                if (!currentViewGraph) return;
+                const loops = currentViewGraph.get_loops_wasm();
+                if (loops.length === 0) {
+                    alert("No historical feedback loops found in this view.");
+                    return;
+                }
+
+                const loopNodeIds = new Set();
+                loops.forEach(loop => loop.forEach(n => loopNodeIds.add(n.id)));
+
+                g.selectAll("circle")
+                    .attr("opacity", d => loopNodeIds.has(d.id) ? 1 : 0.2)
+                    .attr("fill", d => loopNodeIds.has(d.id) ? "#8e44ad" : "#e74c3c")
+                    .attr("stroke", d => loopNodeIds.has(d.id) ? "#2c3e50" : "#fff")
+                    .attr("stroke-width", d => loopNodeIds.has(d.id) ? 3 : 2);
+
+                g.selectAll("line")
+                    .attr("opacity", d => (loopNodeIds.has(d.source.id) && loopNodeIds.has(d.target.id)) ? 1 : 0.1)
+                    .attr("stroke", d => (loopNodeIds.has(d.source.id) && loopNodeIds.has(d.target.id)) ? "#8e44ad" : "#999");
             });
 
             renderView();

@@ -19,6 +19,7 @@ pub struct WikiQuery {
 #[derive(Deserialize)]
 pub struct WikiPage {
     pub title: String,
+    #[serde(default)]
     pub extract: String,
 }
 
