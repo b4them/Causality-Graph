@@ -1,9 +1,20 @@
-use serde::{Deserialize};
+use serde::{Deserialize, Serialize};
 
 #[derive(Deserialize)]
 pub struct ExpandRequest {
-    pub topic: String,
+    pub anchor_id: Option<String>,
+    pub topic: Option<String>,
     pub year: Option<String>,
+    #[serde(default)]
+    pub replace: bool,
+}
+
+#[derive(Serialize)]
+pub struct ExpandSummary {
+    pub events_added: u64,
+    pub links_added: u64,
+    pub links_already_present: u64,
+    pub items_rejected: u64,
 }
 
 #[derive(Deserialize)]
@@ -18,7 +29,6 @@ pub struct WikiQuery {
 
 #[derive(Deserialize)]
 pub struct WikiPage {
-    pub title: String,
     #[serde(default)]
     pub extract: String,
 }

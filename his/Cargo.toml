@@ -6,17 +6,19 @@ edition = "2024"
 [lib]
 crate-type = ["cdylib", "rlib"]
 
+# Used by the library, so needed by both the browser (WASM) build and the server.
 [dependencies]
-petgraph = "0.6"
+petgraph = "0.8"
 serde = { version = "1.0", features = ["derive", "rc"] }
 serde-wasm-bindgen = "0.5"
 serde_json = "1.0"
 wasm-bindgen = "0.2"
-urlencoding = "2.1"
 
+# Server only: never compiled into the WASM build.
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
-sqlx = { version = "0.7", features = ["sqlite", "runtime-tokio-rustls"] }
-reqwest = { version = "0.11", features = ["json"] }
+sqlx = { version = "0.8", features = ["sqlite", "runtime-tokio-rustls"] }
+reqwest = { version = "0.12", features = ["json"] }
 tokio = { version = "1.30", features = ["rt-multi-thread", "macros", "net"] }
-axum = "0.7"
-tower-http = { version = "0.5", features = ["fs"] }
+axum = "0.8"
+tower-http = { version = "0.6", features = ["fs"] }
+urlencoding = "2.1"

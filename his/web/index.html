@@ -1,0 +1,919 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Event-Chain Knowledge Graph</title>
+    <script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
+    <style>
+        :root {
+            --bg: #f4f4f9;
+            --panel: #ffffff;
+            --border: #d6d6de;
+            --text: #2c3e50;
+            --muted: #6b7280;
+            --link: #9aa0a6;
+            --path: #dc2626;
+            --loop: #8e44ad;
+            --reach: #0d9488;
+            --primary: #3498db;
+            --danger: #e74c3c;
+            --ok: #27ae60;
+        }
+
+        * { box-sizing: border-box; }
+        body { margin: 0; padding: 16px; font-family: system-ui, sans-serif; background: var(--bg); color: var(--text); }
+        h1 { text-align: center; margin: 0 0 12px; font-size: 26px; }
+
+        /* ---- toolbar ---- */
+        .toolbar { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 10px 16px; margin-bottom: 10px; }
+        /* Each group is its own box, so the toolbar reads well whether or not it wraps. */
+        .group { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 5px; background: var(--panel); border: 1px solid var(--border); border-radius: 8px; }
+        input, select { padding: 8px; border: 1px solid var(--border); border-radius: 4px; font-size: 14px; background: #fff; }
+        #seed-input { width: 240px; }
+        .year-input { width: 84px; }
+        button { padding: 8px 14px; border: none; border-radius: 4px; background: var(--primary); color: #fff; font-weight: 600; cursor: pointer; }
+        button.secondary { background: #5d6d7e; }
+        button.filter { background: var(--ok); }
+        button.loops { background: var(--loop); }
+        button.danger { background: var(--danger); }
+        button:disabled { opacity: 0.5; cursor: not-allowed; }
+
+        /* ---- status line: progress, results and errors ---- */
+        #status { max-width: 1200px; margin: 0 auto 10px; padding: 8px 12px; min-height: 36px; border-radius: 6px; font-size: 14px; background: #e8eef5; }
+        #status.busy { background: #fff6d6; }
+        #status.error { background: #fde2e1; color: #8b1e14; }
+        #status.success { background: #def5e5; color: #1e5631; }
+
+        /* ---- layout ---- */
+        #app-container { display: flex; gap: 16px; max-width: 1200px; height: 700px; margin: 0 auto; }
+        #graph-container { flex: 7; position: relative; min-width: 0; background: var(--panel); border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+        #graph-canvas { display: block; width: 100%; height: 100%; }
+        body.busy #graph-canvas { cursor: progress; }
+        #legend { position: absolute; top: 10px; left: 10px; padding: 6px 10px; font-size: 12px; background: rgba(255, 255, 255, 0.92); border: 1px solid var(--border); border-radius: 6px; }
+        .legend-item { display: flex; align-items: center; gap: 6px; }
+        .swatch { display: inline-block; width: 10px; height: 10px; border-radius: 50%; }
+        #view-count { margin-top: 4px; color: var(--muted); }
+        #graph-help { position: absolute; left: 10px; right: 10px; bottom: 8px; font-size: 12px; color: var(--muted); pointer-events: none; }
+
+        #sidebar { flex: 3; min-width: 0; padding: 20px; background: var(--panel); border: 1px solid var(--border); border-radius: 8px; overflow-y: auto; overflow-wrap: anywhere; }
+        .instruction { margin-top: 40%; color: #999; font-style: italic; text-align: center; }
+        .side-title { margin-top: 0; padding-bottom: 10px; border-bottom: 2px solid #eee; font-size: 22px; }
+        .tags { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+        .tag { padding: 4px 8px; border-radius: 4px; background: #eee; font-size: 12px; font-weight: bold; }
+        .detail-label { margin-top: 14px; font-size: 13px; font-weight: bold; color: #7f8c8d; }
+        .detail-value { margin: 4px 0 12px; font-size: 15px; line-height: 1.45; }
+        .node-list { margin: 4px 0 12px; padding: 0; list-style: none; }
+        .node-list li { margin: 4px 0; }
+        button.node-link { padding: 0; background: none; color: var(--primary); font-weight: 500; text-align: left; }
+        button.node-link:hover { text-decoration: underline; }
+        .chain { margin: 0; padding: 0; list-style: none; }
+        .chain-step { margin: 6px 0 6px 6px; padding-left: 10px; border-left: 2px solid #ccc; font-size: 14px; color: #555; }
+        .chain-step em { color: var(--text); }
+        .hint { margin-top: 18px; font-size: 13px; color: var(--muted); }
+        .actions { display: flex; flex-wrap: wrap; gap: 6px; margin: 14px 0 4px; }
+        .actions button { padding: 6px 10px; font-size: 13px; background: var(--reach); }
+        .actions button.secondary { background: #5d6d7e; }
+        .depth-heading { display: flex; align-items: center; gap: 6px; }
+
+        /* ---- graph: highlighting is done by toggling these classes ---- */
+        .link { stroke: var(--link); stroke-opacity: 0.75; marker-end: url(#arrow); pointer-events: none; }
+        .link-hit { stroke: transparent; stroke-width: 14px; cursor: pointer; }
+        .node { stroke: #fff; stroke-width: 2px; cursor: pointer; }
+        .node-label { font-size: 12px; fill: #222; pointer-events: none; paint-order: stroke; stroke: #fff; stroke-width: 3px; stroke-linejoin: round; }
+        .dimmed { opacity: 0.15; }
+        .node.selected { stroke: var(--text); stroke-width: 3px; }
+        .node.pending, .node.on-path { stroke: var(--path); stroke-width: 4px; }
+        .link.on-path { stroke: var(--path); stroke-opacity: 1; stroke-width: 5px; marker-end: url(#arrow-path); }
+        .node.in-loop { stroke: var(--loop); stroke-width: 4px; }
+        .link.in-loop { stroke: var(--loop); stroke-opacity: 1; stroke-width: 5px; marker-end: url(#arrow-loop); }
+        .link.reach { stroke: var(--reach); stroke-opacity: 0.9; marker-end: url(#arrow-reach); }
+
+        @media (max-width: 800px) {
+            #app-container { flex-direction: column; height: auto; }
+            #graph-container { flex: none; height: 480px; }
+            #sidebar { flex: none; }
+        }
+    </style>
+</head>
+<body>
+    <h1>Historical Causal Chains</h1>
+
+    <div class="toolbar">
+        <div class="group">
+            <input type="text" id="seed-input" placeholder="e.g., Russian Revolution" aria-label="Topic">
+            <button id="seed-btn" title="Start a new graph from this topic (replaces the current graph)">New graph</button>
+            <button id="add-btn" class="secondary" title="Research this topic and connect it to the current graph">Add to graph</button>
+        </div>
+        <div class="group">
+            <input type="number" id="start-year" class="year-input" placeholder="from" aria-label="From year">
+            <span>to</span>
+            <input type="number" id="end-year" class="year-input" placeholder="to" aria-label="To year">
+            <button id="filter-btn" class="filter">Apply</button>
+        </div>
+        <div class="group">
+            <select id="path-mode" aria-label="How shift-click chains are chosen" title="How shift-click chains are chosen">
+                <option value="shortest">Chains: fewest steps</option>
+                <option value="strongest">Chains: strongest links</option>
+            </select>
+            <button id="loops-btn" class="loops" title="Find causal loops (usually contradictions in the data)">Check loops</button>
+            <button id="fit-btn" class="secondary">Fit view</button>
+            <button id="clear-btn" class="danger">Clear graph</button>
+        </div>
+    </div>
+
+    <div id="status" role="status">Loading…</div>
+
+    <div id="app-container">
+        <div id="graph-container">
+            <svg id="graph-canvas"></svg>
+            <div id="legend">
+                <div id="legend-items"></div>
+                <div id="view-count"></div>
+            </div>
+            <div id="graph-help">Scroll to zoom · drag to pan · double-click a node to research it · shift-click two nodes to trace a chain · Esc clears</div>
+        </div>
+
+        <div id="sidebar">
+            <div id="default-msg" class="instruction">Click a node or a link to view its details.</div>
+            <div id="details" hidden></div>
+        </div>
+    </div>
+
+    <script type="module">
+        import init, { EventChainGraph } from './pkg/his.js';
+
+        const WIDTH = 800;
+        const HEIGHT = 600;
+        const NODE_RADIUS = 10;
+
+        const CATEGORY_COLORS = {
+            Political:     { bg: '#3b82f6', fg: '#ffffff' },
+            Economic:      { bg: '#d4a017', fg: '#1f2937' },
+            Demographic:   { bg: '#e67e22', fg: '#ffffff' },
+            Environmental: { bg: '#27ae60', fg: '#ffffff' },
+        };
+        const FALLBACK_COLOR = { bg: '#95a5a6', fg: '#ffffff' };
+        const colorOf = category => CATEGORY_COLORS[category] ?? FALLBACK_COLOR;
+
+        const LINK_TYPE_NAMES = { DirectCause: 'Direct cause', Catalyst: 'Catalyst', Disruption: 'Disruption' };
+
+        const DEPTH_COLORS = ['#134e4a', '#0d9488', '#2dd4bf', '#99f6e4'];
+        const depthColor = depth => DEPTH_COLORS[Math.min(depth, DEPTH_COLORS.length) - 1];
+
+        const $ = id => document.getElementById(id);
+        const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+        const clamp01 = x => Math.min(1, Math.max(0, Number(x) || 0));
+        const formatYear = year => (year < 0 ? `${-year} BCE` : String(year));
+        const labelOf = d => (d.title.includes(String(d.year)) ? d.title : `${d.title} (${formatYear(d.year)})`);
+        const linkKey = (from, to) => `${from}\u0000${to}`;
+
+        function el(tag, className, text) {
+            const node = document.createElement(tag);
+            if (className) node.className = className;
+            if (text !== undefined) node.textContent = text;
+            return node;
+        }
+
+        function readYear(id, fallback) {
+            const raw = $(id).value.trim();
+            if (raw === '') return fallback;
+            const year = Number.parseInt(raw, 10);
+            return Number.isNaN(year) ? fallback : year; // keeps year 0 valid
+        }
+
+        let masterGraph = null;            // the whole database, as a WASM graph
+        let viewGraph = null;              // masterGraph filtered by year
+        let viewData = { nodes: [], links: [] };
+        let totalEvents = 0;
+        let simulation = null;
+        let nodeSel = null, labelSel = null, linkSel = null, linkHitSel = null;
+        let pathStart = null;              // id of the first shift-clicked node
+        let busy = false;
+        const positions = new Map();       // id -> {x, y}; survives re-renders
+        let needsFreshLayout = true;
+        let fitWhenSettled = false;        // re-frame after an expansion, if it spilled off-screen
+
+        function setStatus(message, kind = 'info') {
+            const status = $('status');
+            status.textContent = message;
+            status.className = kind;
+        }
+
+        function setBusy(on) {
+            busy = on;
+            document.body.classList.toggle('busy', on);
+            document.querySelectorAll('button, input').forEach(control => { control.disabled = on; });
+        }
+
+        async function withBusy(message, task) {
+            if (busy) return;
+            setBusy(true);
+            setStatus(message, 'busy');
+            try {
+                await task();
+            } catch (err) {
+                console.error(err);
+                setStatus(err.message || String(err), 'error');
+            } finally {
+                setBusy(false);
+            }
+        }
+
+        async function request(url, options) {
+            let response;
+            try {
+                response = await fetch(url, options);
+            } catch {
+                throw new Error('Could not reach the server. Is `cargo run --bin server` running?');
+            }
+            if (!response.ok) {
+                const text = (await response.text()).trim();
+                throw new Error(text || `The server answered ${response.status}.`);
+            }
+            return response;
+        }
+
+        async function reloadGraph() {
+            const json = await (await request('/api/graph')).text();
+
+            const next = new EventChainGraph();
+            try {
+                if (json.trim() !== '') next.load_from_str(json);
+            } catch (err) {
+                next.free();
+                throw new Error(`The graph data could not be loaded: ${err.message ?? err}`);
+            }
+
+            masterGraph?.free();
+            masterGraph = next;
+            totalEvents = json.trim() === '' ? 0 : JSON.parse(json).events.length;
+            renderView();
+        }
+
+        function summarize(summary) {
+            const notes = [];
+            if (summary.links_already_present) notes.push(`${summary.links_already_present} already in the graph`);
+            if (summary.items_rejected) notes.push(`${summary.items_rejected} rejected, see the server log`);
+            const suffix = notes.length ? ` (${notes.join(', ')})` : '';
+
+            if (summary.events_added === 0 && summary.links_added === 0) {
+                return `nothing new found${suffix}.`;
+            }
+            return `added ${plural(summary.events_added, 'event')} and ${plural(summary.links_added, 'link')}${suffix}.`;
+        }
+
+        function expand(body, label, { fresh = false } = {}) {
+            return withBusy(`Researching "${label}"… this usually takes 15–60 seconds.`, async () => {
+                const response = await request('/api/expand', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(body),
+                });
+                const summary = await response.json();
+
+                if (fresh) {
+                    positions.clear();
+                    needsFreshLayout = true;
+                    showDefault();
+                }
+                fitWhenSettled = true;
+                await reloadGraph();
+                setStatus(`"${label}": ${summarize(summary)}`, 'success');
+            });
+        }
+
+        const svg = d3.select('#graph-canvas').attr('viewBox', [0, 0, WIDTH, HEIGHT]);
+
+        const defs = svg.append('defs');
+        for (const [id, color] of [['arrow', '#9aa0a6'], ['arrow-path', '#dc2626'], ['arrow-loop', '#8e44ad'], ['arrow-reach', '#0d9488']]) {
+            defs.append('marker')
+                .attr('id', id)
+                .attr('viewBox', '0 -5 10 10')
+                .attr('refX', 0)
+                .attr('markerWidth', 10)
+                .attr('markerHeight', 10)
+                .attr('markerUnits', 'userSpaceOnUse')
+                .attr('orient', 'auto')
+                .append('path')
+                .attr('d', 'M0,-5L10,0L0,5')
+                .attr('fill', color);
+        }
+
+        const g = svg.append('g');
+        const zoom = d3.zoom()
+            .scaleExtent([0.1, 4])
+            .on('zoom', event => g.attr('transform', event.transform));
+        svg.call(zoom).on('dblclick.zoom', null);
+
+        // Background clicks and double-clicks only; node handlers stop propagation.
+        svg.on('click', event => {
+            if (event.target === svg.node()) clearSelection();
+        });
+        svg.on('dblclick', event => {
+            if (event.target === svg.node()) zoomToFit();
+        });
+
+        function zoomToFit(duration = 600) {
+            const box = g.node().getBBox();
+            if (!box.width || !box.height) return;
+            const padding = 40;
+            const scale = Math.min(
+                1.2, // never zoom in further than this, even for a tiny graph
+                (WIDTH - padding) / box.width,
+                (HEIGHT - padding) / box.height,
+            );
+            const k = Math.max(0.1, scale);
+            const transform = d3.zoomIdentity
+                .translate(WIDTH / 2 - k * (box.x + box.width / 2), HEIGHT / 2 - k * (box.y + box.height / 2))
+                .scale(k);
+            if (duration > 0) svg.transition().duration(duration).call(zoom.transform, transform);
+            else svg.call(zoom.transform, transform);
+        }
+
+        function allVisible(margin = 10) {
+            const box = g.node().getBBox();
+            const t = d3.zoomTransform(svg.node());
+            const [x0, y0] = t.apply([box.x, box.y]);
+            const [x1, y1] = t.apply([box.x + box.width, box.y + box.height]);
+            return x0 >= -margin && y0 >= -margin && x1 <= WIDTH + margin && y1 <= HEIGHT + margin;
+        }
+
+        function buildLegend() {
+            const items = $('legend-items');
+            for (const [name, color] of Object.entries(CATEGORY_COLORS)) {
+                const row = el('div', 'legend-item');
+                const swatch = el('span', 'swatch');
+                swatch.style.background = color.bg;
+                row.append(swatch, el('span', '', name));
+                items.append(row);
+            }
+        }
+
+        function renderView() {
+            const start = readYear('start-year', -100000);
+            const end = readYear('end-year', 100000);
+            if (start > end) {
+                setStatus('The "from" year is after the "to" year.', 'error');
+                return;
+            }
+
+            viewGraph?.free();
+            viewGraph = masterGraph.prune_year_wasm(start, end);
+            viewData = viewGraph.export_for_d3();
+            pathStart = null;
+            draw(viewData);
+
+            const shown = `${plural(viewData.nodes.length, 'event')} · ${plural(viewData.links.length, 'link')}`;
+            $('view-count').textContent =
+                viewData.nodes.length < totalEvents ? `${shown} (of ${totalEvents} events)` : shown;
+        }
+
+        function draw({ nodes, links }) {
+            simulation?.stop();
+            g.selectAll('*').remove();
+
+            const neighbours = new Map();
+            for (const l of links) { // source/target are still id strings here
+                if (!neighbours.has(l.source)) neighbours.set(l.source, []);
+                if (!neighbours.has(l.target)) neighbours.set(l.target, []);
+                neighbours.get(l.source).push(l.target);
+                neighbours.get(l.target).push(l.source);
+            }
+            let placed = 0;
+            for (const n of nodes) {
+                const saved = positions.get(n.id);
+                if (saved) { n.x = saved.x; n.y = saved.y; placed++; }
+            }
+            for (const n of nodes) {
+                if (n.x !== undefined) continue;
+                const near = (neighbours.get(n.id) ?? []).map(id => positions.get(id)).find(Boolean);
+                const base = near ?? { x: WIDTH / 2, y: HEIGHT / 2 };
+                n.x = base.x + (Math.random() - 0.5) * 80;
+                n.y = base.y + (Math.random() - 0.5) * 80;
+            }
+
+            simulation = d3.forceSimulation(nodes)
+                .force('link', d3.forceLink(links).id(d => d.id).distance(150))
+                .force('charge', d3.forceManyBody().strength(-700))
+                .force('collide', d3.forceCollide().radius(d => NODE_RADIUS + Math.min(labelOf(d).length, 40) * 2.5).iterations(2))
+                // Weak pull to the middle instead of forceCenter: also keeps
+                // disconnected groups of events on screen.
+                .force('x', d3.forceX(WIDTH / 2).strength(0.03))
+                .force('y', d3.forceY(HEIGHT / 2).strength(0.03));
+
+            linkSel = g.append('g').selectAll('line')
+                .data(links)
+                .join('line')
+                .attr('class', 'link')
+                .attr('stroke-width', l => 1.5 + 3.5 * clamp01(l.edge.weight));
+
+            linkHitSel = g.append('g').selectAll('line')
+                .data(links)
+                .join('line')
+                .attr('class', 'link-hit')
+                .on('click', (event, l) => {
+                    event.stopPropagation();
+                    clearHighlights();
+                    showLink(l);
+                });
+
+            nodeSel = g.append('g').selectAll('circle')
+                .data(nodes)
+                .join('circle')
+                .attr('class', 'node')
+                .attr('r', NODE_RADIUS)
+                .attr('fill', d => colorOf(d.category).bg)
+                .call(drag(simulation))
+                .on('click', onNodeClick)
+                .on('dblclick', onNodeDoubleClick);
+            nodeSel.append('title').text(labelOf);
+
+            labelSel = g.append('g').selectAll('text')
+                .data(nodes)
+                .join('text')
+                .attr('class', 'node-label')
+                .attr('dx', NODE_RADIUS + 4)
+                .attr('dy', 4)
+                .text(labelOf);
+
+            simulation.on('tick', ticked);
+            simulation.on('end', () => {
+                for (const n of nodes) { n.fx = null; n.fy = null; }
+                if (!fitWhenSettled) return;
+                fitWhenSettled = false;
+                if (!allVisible()) zoomToFit();
+            });
+
+            if (needsFreshLayout && nodes.length > 0) {
+                // Brand-new graph: settle the layout before showing it, then frame it.
+                simulation.stop();
+                for (let i = 0; i < 300; i++) simulation.tick();
+                ticked();
+                zoomToFit(0);
+                needsFreshLayout = false;
+                fitWhenSettled = false;
+            } else {
+                const added = nodes.length - placed;
+                if (added > 0 && placed > 0) {
+                    for (const n of nodes) if (positions.has(n.id)) { n.fx = n.x; n.fy = n.y; }
+                }
+                simulation.alphaDecay(0.04).alpha(added > 0 ? 0.5 : 0.1).restart();
+            }
+        }
+
+        function placeLine(l) {
+            const dx = l.target.x - l.source.x;
+            const dy = l.target.y - l.source.y;
+            const length = Math.hypot(dx, dy) || 1;
+            const ux = dx / length;
+            const uy = dy / length;
+            this.setAttribute('x1', l.source.x + ux * NODE_RADIUS);
+            this.setAttribute('y1', l.source.y + uy * NODE_RADIUS);
+            this.setAttribute('x2', l.target.x - ux * (NODE_RADIUS + 10));
+            this.setAttribute('y2', l.target.y - uy * (NODE_RADIUS + 10));
+        }
+
+        function ticked() {
+            linkSel.each(placeLine);
+            linkHitSel.each(placeLine);
+            nodeSel.attr('cx', d => d.x).attr('cy', d => d.y);
+            labelSel.attr('x', d => d.x).attr('y', d => d.y);
+            for (const n of viewData.nodes) positions.set(n.id, { x: n.x, y: n.y });
+        }
+
+        function drag(sim) {
+            return d3.drag()
+                .on('start', (event, d) => {
+                    if (!event.active) sim.alphaTarget(0.3).restart();
+                    d.fx = d.x;
+                    d.fy = d.y;
+                })
+                .on('drag', (event, d) => {
+                    d.fx = event.x;
+                    d.fy = event.y;
+                })
+                .on('end', (event, d) => {
+                    if (!event.active) sim.alphaTarget(0);
+                    d.fx = null;
+                    d.fy = null;
+                });
+        }
+
+        function clearHighlights() {
+            // Inline styles (the depth rings) override classes, so they are removed explicitly.
+            nodeSel?.classed('selected pending on-path in-loop dimmed', false).style('stroke', null).style('stroke-width', null);
+            labelSel?.classed('dimmed', false);
+            linkSel?.classed('on-path in-loop reach dimmed', false);
+        }
+
+        function clearSelection() {
+            clearHighlights();
+            pathStart = null;
+            showDefault();
+        }
+
+        function selectNode(id) {
+            const node = viewData.nodes.find(n => n.id === id);
+            if (!node) return;
+            clearHighlights();
+            pathStart = null;
+            nodeSel.classed('selected', n => n.id === id);
+            showNode(node);
+        }
+
+        function highlight(nodeIds, linkKeys, className) {
+            nodeSel.classed(className, n => nodeIds.has(n.id)).classed('dimmed', n => !nodeIds.has(n.id));
+            labelSel.classed('dimmed', n => !nodeIds.has(n.id));
+            const lit = l => linkKeys.has(linkKey(l.source.id, l.target.id));
+            linkSel.classed(className, lit).classed('dimmed', l => !lit(l));
+        }
+
+        function onNodeClick(event, d) {
+            event.stopPropagation();
+            if (event.shiftKey) {
+                onPathClick(d);
+                return;
+            }
+            selectNode(d.id);
+        }
+
+        function onNodeDoubleClick(event, d) {
+            event.stopPropagation();
+            if (busy) return;
+            expand({ anchor_id: d.id }, d.title);
+        }
+
+        function findPath(fromId, toId) {
+            try {
+                if ($('path-mode').value === 'strongest') {
+                    return viewGraph.strongest_path_wasm(fromId, toId).path;
+                }
+                return viewGraph.shortest_path_wasm(fromId, toId);
+            } catch {
+                return [];
+            }
+        }
+
+        function edgeBetween(fromId, toId) {
+            return viewData.links.find(l => l.source.id === fromId && l.target.id === toId)?.edge;
+        }
+
+        function chainStrength(path) {
+            let strength = 1;
+            for (let i = 0; i + 1 < path.length; i++) {
+                strength *= Math.max(0.01, clamp01(edgeBetween(path[i], path[i + 1])?.weight));
+            }
+            return strength;
+        }
+
+        function onPathClick(d) {
+            if (pathStart === null) {
+                clearHighlights();
+                pathStart = d.id;
+                nodeSel.classed('pending', n => n.id === d.id);
+                setStatus(`Chain start: "${d.title}". Shift-click a second event.`);
+                return;
+            }
+            if (pathStart === d.id) return;
+
+            const first = pathStart;
+            pathStart = null;
+            clearHighlights();
+
+            let path = findPath(first, d.id);
+            if (path.length === 0) path = findPath(d.id, first);
+
+            const firstTitle = viewData.nodes.find(n => n.id === first)?.title ?? first;
+            if (path.length === 0) {
+                setStatus(`No causal chain connects "${firstTitle}" and "${d.title}" in the current view.`);
+                return;
+            }
+
+            const keys = new Set(path.slice(1).map((id, i) => linkKey(path[i], id)));
+            highlight(new Set(path), keys, 'on-path');
+            showPath(path);
+            const mode = $('path-mode').value === 'strongest' ? 'strongest links' : 'fewest steps';
+            setStatus(
+                `Causal chain (${mode}): ${plural(path.length - 1, 'step')}, strength ${chainStrength(path).toFixed(2)}.`,
+                'success',
+            );
+        }
+
+        function showReach(d, downstream) {
+            let reached;
+            try {
+                reached = downstream
+                    ? viewGraph.query_ripple_effects_wasm(d.id)
+                    : viewGraph.query_root_causes_wasm(d.id);
+            } catch (err) {
+                setStatus(`Could not trace "${d.title}": ${err.message ?? err}`, 'error');
+                return;
+            }
+
+            if (reached.length === 0) {
+                setStatus(downstream
+                    ? `Nothing in this view follows from "${d.title}".`
+                    : `Nothing in this view leads to "${d.title}".`);
+                return;
+            }
+
+            const depthOf = new Map(reached.map(([node, depth]) => [node.id, depth]));
+            depthOf.set(d.id, 0);
+
+            clearHighlights();
+            pathStart = null;
+            nodeSel
+                .classed('selected', n => n.id === d.id)
+                .classed('dimmed', n => !depthOf.has(n.id))
+                .style('stroke', n => (depthOf.get(n.id) > 0 ? depthColor(depthOf.get(n.id)) : null))
+                .style('stroke-width', n => (depthOf.get(n.id) > 0 ? '4px' : null));
+            labelSel.classed('dimmed', n => !depthOf.has(n.id));
+
+            const inReach = l => (downstream ? depthOf.has(l.source.id) : depthOf.has(l.target.id));
+            linkSel.classed('reach', inReach).classed('dimmed', l => !inReach(l));
+
+            showReachPanel(d, reached, downstream);
+            const maxDepth = Math.max(...reached.map(([, depth]) => depth));
+            setStatus(
+                downstream
+                    ? `"${d.title}" led to ${plural(reached.length, 'event')}, up to ${plural(maxDepth, 'step')} away.`
+                    : `${plural(reached.length, 'event')} led to "${d.title}", from up to ${plural(maxDepth, 'step')} away.`,
+                'success',
+            );
+        }
+
+        function checkLoops() {
+            if (!viewGraph) return;
+            clearHighlights();
+            pathStart = null;
+
+            let loops;
+            try {
+                loops = viewGraph.get_loops_wasm();
+            } catch (err) {
+                setStatus(`Loop check failed: ${err.message ?? err}`, 'error');
+                return;
+            }
+
+            if (loops.length === 0) {
+                setStatus('No loops: every causal chain in this view runs forward in time.', 'success');
+                return;
+            }
+
+            const ids = new Set(loops.flat().map(n => n.id));
+            const keys = new Set(
+                viewData.links
+                    .filter(l => ids.has(l.source.id) && ids.has(l.target.id))
+                    .map(l => linkKey(l.source.id, l.target.id)),
+            );
+            highlight(ids, keys, 'in-loop');
+            showLoops(loops);
+            setStatus(
+                `Found ${plural(loops.length, 'loop')}. With dates enforced, loops can only form between ` +
+                'events of the same year, so they usually mean the model contradicted itself.',
+            );
+        }
+
+        function showDefault() {
+            $('details').hidden = true;
+            $('details').replaceChildren();
+            $('default-msg').hidden = false;
+        }
+
+        function openPanel(title) {
+            $('default-msg').hidden = true;
+            const panel = $('details');
+            panel.replaceChildren(el('h2', 'side-title', title));
+            panel.hidden = false;
+            return panel;
+        }
+
+        function tag(text, color) {
+            const t = el('span', 'tag', text);
+            if (color) {
+                t.style.background = color.bg;
+                t.style.color = color.fg;
+            }
+            return t;
+        }
+
+        function nodeButton(node) {
+            const button = el('button', 'node-link', labelOf(node));
+            button.type = 'button';
+            button.addEventListener('click', () => selectNode(node.id));
+            return button;
+        }
+
+        function appendNodeList(panel, label, nodes) {
+            if (nodes.length === 0) return;
+            const list = el('ul', 'node-list');
+            for (const node of nodes) {
+                const item = el('li');
+                item.append(nodeButton(node));
+                list.append(item);
+            }
+            panel.append(el('div', 'detail-label', label), list);
+        }
+
+        function showNode(d) {
+            const panel = openPanel(d.title);
+
+            const tags = el('div', 'tags');
+            tags.append(tag(`Year: ${formatYear(d.year)}`), tag(d.category, colorOf(d.category)));
+            panel.append(tags);
+
+            panel.append(el('div', 'detail-label', 'Historical context'), el('p', 'detail-value', d.context));
+
+            appendNodeList(panel, 'Caused by', viewData.links.filter(l => l.target.id === d.id).map(l => l.source));
+            appendNodeList(panel, 'Led to', viewData.links.filter(l => l.source.id === d.id).map(l => l.target));
+
+            const actions = el('div', 'actions');
+            const downButton = el('button', '', 'Everything it led to');
+            downButton.type = 'button';
+            downButton.addEventListener('click', () => showReach(d, true));
+            const upButton = el('button', '', 'Everything that led to it');
+            upButton.type = 'button';
+            upButton.addEventListener('click', () => showReach(d, false));
+            actions.append(downButton, upButton);
+            panel.append(actions);
+
+            panel.append(el('p', 'hint', 'Double-click the node to research it further.'));
+        }
+
+        function showReachPanel(d, reached, downstream) {
+            const panel = openPanel(downstream ? `What "${d.title}" led to` : `What led to "${d.title}"`);
+
+            const byDepth = new Map();
+            for (const [node, depth] of reached) {
+                if (!byDepth.has(depth)) byDepth.set(depth, []);
+                // Use the drawn node objects, so the buttons select nodes on the canvas.
+                byDepth.get(depth).push(viewData.nodes.find(n => n.id === node.id) ?? node);
+            }
+
+            for (const depth of [...byDepth.keys()].sort((a, b) => a - b)) {
+                const nodes = byDepth.get(depth).sort((a, b) => a.year - b.year);
+                const heading = el('div', 'detail-label depth-heading');
+                const swatch = el('span', 'swatch');
+                swatch.style.background = depthColor(depth);
+                heading.append(swatch, el('span', '', depth === 1 ? '1 step away' : `${depth} steps away`));
+                const list = el('ul', 'node-list');
+                for (const node of nodes) {
+                    const item = el('li');
+                    item.append(nodeButton(node));
+                    list.append(item);
+                }
+                panel.append(heading, list);
+            }
+
+            const actions = el('div', 'actions');
+            const back = el('button', 'secondary', `Back to "${d.title}"`);
+            back.type = 'button';
+            back.addEventListener('click', () => selectNode(d.id));
+            actions.append(back);
+            panel.append(actions);
+        }
+
+        function showLink(l) {
+            const panel = openPanel('Causal link');
+
+            const tags = el('div', 'tags');
+            tags.append(
+                tag(LINK_TYPE_NAMES[l.edge.link_type] ?? l.edge.link_type),
+                tag(`Weight: ${clamp01(l.edge.weight).toFixed(2)}`),
+            );
+            panel.append(tags);
+
+            for (const [label, node] of [['From', l.source], ['To', l.target]]) {
+                const row = el('div', 'detail-value');
+                row.append(el('strong', '', `${label}: `), nodeButton(node));
+                panel.append(row);
+            }
+            panel.append(el('div', 'detail-label', 'Mechanism'), el('p', 'detail-value', l.edge.description));
+        }
+
+        function showPath(path) {
+            const panel = openPanel('Causal chain');
+            const tags = el('div', 'tags');
+            tags.append(tag(plural(path.length - 1, 'step')), tag(`Strength ${chainStrength(path).toFixed(2)}`));
+            panel.append(tags);
+            panel.append(el('p', 'hint', 'Strength multiplies the link weights: two links of 0.9 give 0.81.'));
+
+            const byId = new Map(viewData.nodes.map(n => [n.id, n]));
+            const list = el('ol', 'chain');
+
+            path.forEach((id, i) => {
+                const item = el('li');
+                const node = byId.get(id);
+                item.append(node ? nodeButton(node) : el('span', '', id));
+
+                const nextId = path[i + 1];
+                if (nextId !== undefined) {
+                    const edge = edgeBetween(id, nextId);
+                    const weight = edge ? ` (weight ${clamp01(edge.weight).toFixed(2)})` : '';
+                    const step = el('div', 'chain-step');
+                    step.append(
+                        el('em', '', `↓ ${LINK_TYPE_NAMES[edge?.link_type] ?? 'Connection'}${weight}: `),
+                        document.createTextNode(edge?.description ?? 'No description.'),
+                    );
+                    item.append(step);
+                }
+                list.append(item);
+            });
+            panel.append(list);
+        }
+
+        function showLoops(loops) {
+            const panel = openPanel('Loops');
+            panel.append(el('p', 'detail-value', 'Each group below can be reached from itself by following links forward.'));
+            loops.forEach((loop, i) => appendNodeList(panel, `Loop ${i + 1}`, loop));
+        }
+
+        function wireToolbar() {
+            const topic = () => $('seed-input').value.trim();
+
+            $('seed-btn').addEventListener('click', () => {
+                const t = topic();
+                if (!t) return setStatus('Type a topic first.', 'error');
+                if (totalEvents > 0 &&
+                    !confirm(`Start a new graph from "${t}"? This replaces the current graph (${plural(totalEvents, 'event')}).`)) {
+                    return;
+                }
+                // The server wipes and inserts in one transaction, so a failed seed keeps the old graph.
+                expand({ topic: t, replace: true }, t, { fresh: true });
+            });
+
+            $('add-btn').addEventListener('click', () => {
+                const t = topic();
+                if (!t) return setStatus('Type a topic first.', 'error');
+                expand({ topic: t }, t, { fresh: totalEvents === 0 });
+            });
+
+            $('seed-input').addEventListener('keydown', event => {
+                if (event.key !== 'Enter') return;
+                event.preventDefault();
+                (totalEvents > 0 ? $('add-btn') : $('seed-btn')).click();
+            });
+
+            $('filter-btn').addEventListener('click', () => {
+                clearSelection();
+                renderView();
+            });
+            for (const id of ['start-year', 'end-year']) {
+                $(id).addEventListener('keydown', event => {
+                    if (event.key === 'Enter') $('filter-btn').click();
+                });
+            }
+
+            $('loops-btn').addEventListener('click', checkLoops);
+            $('fit-btn').addEventListener('click', () => zoomToFit());
+
+            $('clear-btn').addEventListener('click', () => {
+                if (!confirm('Delete every event and link in the graph? This cannot be undone.')) return;
+                withBusy('Clearing the graph…', async () => {
+                    await request('/api/reset', { method: 'DELETE' });
+                    positions.clear();
+                    needsFreshLayout = true;
+                    showDefault();
+                    await reloadGraph(); // also replaces the in-memory graph
+                    setStatus('Graph cleared.', 'success');
+                });
+            });
+
+            document.addEventListener('keydown', event => {
+                if (event.key === 'Escape') clearSelection();
+            });
+        }
+
+        async function main() {
+            buildLegend();
+            wireToolbar();
+
+            try {
+                await init();
+            } catch (err) {
+                console.error(err);
+                setBusy(true);
+                setStatus('Could not load the graph engine from ./pkg. Build it with: wasm-pack build --target web --out-dir web/pkg', 'error');
+                return;
+            }
+
+            masterGraph = new EventChainGraph();
+            try {
+                await reloadGraph();
+                setStatus(
+                    totalEvents > 0
+                        ? `Loaded ${plural(totalEvents, 'event')}.`
+                        : 'The graph is empty. Type a topic and press "New graph" to begin.',
+                );
+            } catch (err) {
+                console.error(err);
+                renderView(); // draw the (empty) graph so the page still works
+                setStatus(err.message || String(err), 'error');
+            }
+        }
+
+        main();
+    </script>
+</body>
+</html>
