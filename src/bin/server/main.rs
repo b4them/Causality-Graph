@@ -17,7 +17,7 @@ use tower_http::services::ServeDir;
 
 const DEFAULT_TIMEOUT: Duration = Duration::from_secs(180);
 
-const USER_AGENT: &str = "EventChainKnowledgeGraph/1.0 (learning_project)";
+const USER_AGENT: &str = "EventChainKnowledgeGraph/1.0 (https://github.com/b4them/Causality-Graph/tree/main)";
 
 struct Config {
     database_url: String,

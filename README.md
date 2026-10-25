@@ -59,11 +59,11 @@ Re-run step 1 whenever you change `chain.rs`, `events.rs`, or `lib.rs`.
 ## Checks
 
 ```
-cargo test                    # unit tests (chain, events, expansion, wiki)
+cargo test                    # unit tests (chain, events, expansion, wiki, db, handlers)
 cargo clippy --all-targets    # lints
 cargo fmt                     # formatting
 ```
-Changes to `server.rs` only need step 2.
+Changes to `src/bin/server/` only need step 2.
 
 ## Configuration
 
