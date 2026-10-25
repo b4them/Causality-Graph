@@ -71,7 +71,7 @@ pub fn slugify(title: &str, year: i32) -> String {
     };
 
     if year < 0 {
-        format!("{key}-{}bce", -year)
+        format!("{key}-{}bce", year.unsigned_abs())
     } else {
         format!("{key}-{year}")
     }
@@ -98,6 +98,21 @@ impl Side {
 }
 
 impl LlmExpansion {
+    pub fn title_keys(&self) -> Vec<String> {
+        let titles = std::iter::once(self.anchor.title.as_str())
+            .chain(self.causes.iter().map(|item| item.title.as_str()))
+            .chain(self.consequences.iter().map(|item| item.title.as_str()));
+
+        let mut keys: Vec<String> = Vec::new();
+        for title in titles {
+            let key = title_key(title);
+            if !key.is_empty() && !keys.contains(&key) {
+                keys.push(key);
+            }
+        }
+        keys
+    }
+
     pub fn into_fixture(
         self,
         anchor: Option<&KnownEvent>,
@@ -142,7 +157,7 @@ impl LlmExpansion {
         };
         let anchor_key = title_key(&anchor_title);
 
-        let mut seen: HashSet<String> = HashSet::from([anchor_id.clone()]);
+        let mut seen: HashSet<String> = HashSet::from([anchor_key.clone()]);
 
         let items = causes.into_iter().map(|item| (Side::Cause, item)).chain(
             consequences
@@ -185,7 +200,7 @@ impl LlmExpansion {
                 continue;
             }
 
-            if !seen.insert(id.clone()) {
+            if !seen.insert(title_key(&title)) {
                 report.rejected.push(format!("{label}: listed twice"));
                 continue;
             }
@@ -480,5 +495,60 @@ mod tests {
 
         assert!(fx.events.is_empty() && fx.links.is_empty());
         assert_eq!(report.rejected.len(), 1);
+    }
+
+    #[test]
+    fn same_title_with_different_years_is_listed_twice() {
+        let anchor = known("anchor-1920", "Anchor", 1920);
+        let exp = expansion(
+            "Anchor",
+            1920,
+            vec![related("Red Terror", 1918), related("Red Terror", 1919)],
+            vec![],
+        );
+
+        let (fx, report) = exp.into_fixture(Some(&anchor), &[]);
+
+        assert_eq!(fx.events.len(), 1, "one event, not one per guessed year");
+        assert_eq!(fx.links.len(), 1);
+        assert_eq!(report.rejected.len(), 1);
+        assert!(
+            report.rejected[0].contains("listed twice"),
+            "{:?}",
+            report.rejected
+        );
+    }
+
+    #[test]
+    fn slugify_survives_the_smallest_year() {
+        assert_eq!(slugify("x", i32::MIN), "x-2147483648bce");
+    }
+
+    #[test]
+    fn title_keys_cover_every_title_once_and_skip_empty_ones() {
+        let exp = expansion(
+            "Russian Revolution",
+            1917,
+            vec![related("World War I", 1914), related("  ", 1900)],
+            vec![related("world war i", 1918), related("Red Terror", 1918)],
+        );
+
+        assert_eq!(
+            exp.title_keys(),
+            ["russian-revolution", "world-war-i", "red-terror"]
+        );
+    }
+
+    #[test]
+    fn a_stored_event_is_reused_whatever_year_the_model_guesses() {
+        let anchor = known("anchor-1920", "Anchor", 1920);
+        let existing = vec![anchor.clone(), known("red-terror-1918", "Red Terror", 1918)];
+        let exp = expansion("Anchor", 1920, vec![related("Red Terror", 1919)], vec![]);
+
+        let (fx, report) = exp.into_fixture(Some(&anchor), &existing);
+
+        assert!(report.rejected.is_empty());
+        assert!(fx.events.is_empty(), "no second Red Terror node");
+        assert_eq!(pairs(&fx), [("red-terror-1918", "anchor-1920")]);
     }
 }

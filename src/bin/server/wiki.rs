@@ -104,15 +104,28 @@ fn same_wikipedia_title(a: &str, b: &str) -> bool {
     normalize(a) == normalize(b)
 }
 
+const NUMERALS: &[&str] = &[
+    "i", "ii", "iii", "iv", "v", "vi", "vii", "viii", "ix", "x", "xi", "xii", "xiii", "xiv", "xv",
+    "xvi", "xvii", "xviii", "xix", "xx",
+];
+
+fn is_numeral(word: &str) -> bool {
+    NUMERALS.contains(&word)
+}
+
 fn significant_words(title: &str) -> Vec<String> {
     title_key(title)
         .split('-')
-        .filter(|word| word.len() > 1 && !STOPWORDS.contains(word))
+        .filter(|word| !STOPWORDS.contains(word))
+        .filter(|word| word.chars().count() > 1 || is_numeral(word))
         .map(String::from)
         .collect()
 }
 
 fn words_match(a: &str, b: &str) -> bool {
+    if is_numeral(a) || is_numeral(b) {
+        return a == b;
+    }
     a == b || (a.len().min(b.len()) >= 4 && (a.starts_with(b) || b.starts_with(a)))
 }
 
@@ -122,6 +135,14 @@ fn relevance(wanted: &str, candidate: &str) -> f64 {
         return 0.0;
     }
     let candidate = significant_words(candidate);
+
+    let numerals_present = wanted
+        .iter()
+        .filter(|w| is_numeral(w))
+        .all(|w| candidate.contains(w));
+    if !numerals_present {
+        return 0.0;
+    }
 
     let found = wanted
         .iter()
@@ -235,6 +256,35 @@ mod tests {
             0.0,
             "a title with no real words matches nothing"
         );
+    }
+
+    #[test]
+    fn roman_numerals_must_match_exactly() {
+        assert_eq!(
+            choose_article(&titles(&["World War II"]), "World War I"),
+            None
+        );
+        assert_eq!(
+            choose_article(&titles(&["World War I"]), "World War II"),
+            None
+        );
+        assert_eq!(
+            choose_article(&titles(&["World War I"]), "World War I"),
+            Some("World War I")
+        );
+        assert_eq!(
+            choose_article(
+                &titles(&["World War II", "Russia in World War I"]),
+                "World War I"
+            ),
+            Some("Russia in World War I")
+        );
+    }
+
+    #[test]
+    fn apostrophe_leftovers_are_not_words_but_numerals_are() {
+        assert_eq!(significant_words("Germany's Defeat"), ["germany", "defeat"]);
+        assert_eq!(significant_words("World War I"), ["world", "war", "i"]);
     }
 
     #[test]

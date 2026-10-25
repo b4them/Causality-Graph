@@ -94,6 +94,10 @@ impl EventChainGraph {
         let from_index = self.index_of(from_id)?;
         let to_index = self.index_of(to_id)?;
 
+        if from_index == to_index {
+            return Err(format!("Event '{from_id}' cannot cause itself."));
+        }
+
         self.graph.add_edge(from_index, to_index, edge);
 
         Ok(())
@@ -157,7 +161,7 @@ impl EventChainGraph {
             if depth > 0 {
                 cascade.push((self.graph[current_idx].as_ref(), depth));
             }
- 
+
             for edge in self.graph.edges_directed(current_idx, direction) {
                 let next_idx = match direction {
                     Direction::Outgoing => edge.target(),
@@ -230,7 +234,7 @@ impl EventChainGraph {
     ) -> Result<Option<(f64, Vec<String>)>, String> {
         let start = self.index_of(from_id)?;
         let end = self.index_of(to_id)?;
- 
+
         let found = astar(
             &self.graph,
             start,
@@ -238,7 +242,7 @@ impl EventChainGraph {
             |edge| edge_cost(edge.weight()),
             |_| 0.0,
         );
- 
+
         Ok(found.map(|(cost, indices)| {
             let ids = indices
                 .into_iter()
@@ -247,7 +251,6 @@ impl EventChainGraph {
             (cost, ids)
         }))
     }
-
 
     fn d3_data(&self) -> D3Graph {
         let nodes = self.graph.node_weights().map(Rc::clone).collect();
@@ -331,14 +334,13 @@ impl EventChainGraph {
         serde_wasm_bindgen::to_value(&PathResult { path, strength })
             .map_err(|e| JsError::new(&e.to_string()))
     }
-
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::events::{Category, LinkType};
- 
+
     fn event(id: &str, year: i32) -> EventNode {
         EventNode {
             id: id.into(),
@@ -348,7 +350,7 @@ mod tests {
             context: String::new(),
         }
     }
- 
+
     fn edge(weight: f64) -> CausalEdge {
         CausalEdge {
             link_type: LinkType::DirectCause,
@@ -356,7 +358,7 @@ mod tests {
             weight,
         }
     }
- 
+
     fn graph(events: &[(&str, i32)], links: &[(&str, &str)]) -> EventChainGraph {
         EventChainGraph::from_fixture(GraphFixture {
             events: events.iter().map(|&(id, year)| event(id, year)).collect(),
@@ -371,27 +373,35 @@ mod tests {
         })
         .expect("test graph is valid")
     }
- 
+
     fn ids(nodes: &[&EventNode]) -> Vec<String> {
         let mut ids: Vec<String> = nodes.iter().map(|n| n.id.clone()).collect();
         ids.sort();
         ids
     }
- 
+
     #[test]
     fn duplicate_ids_are_rejected() {
         let mut g = EventChainGraph::new();
         g.add_event(Rc::new(event("a", 1900))).unwrap();
         assert!(g.add_event(Rc::new(event("a", 1950))).is_err());
     }
- 
+
     #[test]
     fn links_to_unknown_events_are_rejected() {
         let mut g = graph(&[("a", 1900)], &[]);
         let err = g.add_link("a", "ghost", edge(0.5)).unwrap_err();
         assert!(err.contains("ghost"), "{err}");
     }
- 
+
+    #[test]
+    fn an_event_cannot_cause_itself() {
+        let mut g = graph(&[("a", 1900)], &[]);
+        let err = g.add_link("a", "a", edge(0.5)).unwrap_err();
+        assert!(err.contains("itself"), "{err}");
+        assert!(g.detect_loop().is_empty());
+    }
+
     #[test]
     fn from_fixture_reports_a_dangling_link() {
         let result = EventChainGraph::from_fixture(GraphFixture {
@@ -404,14 +414,14 @@ mod tests {
         });
         assert!(result.is_err());
     }
- 
+
     #[test]
     fn get_event_finds_by_id() {
         let g = graph(&[("a", 1900)], &[]);
         assert_eq!(g.get_event("a").map(|e| e.year), Some(1900));
         assert!(g.get_event("b").is_none());
     }
- 
+
     #[test]
     fn downstream_events_are_only_direct_consequences() {
         let g = graph(
@@ -422,14 +432,14 @@ mod tests {
         assert_eq!(down.len(), 1);
         assert_eq!(down[0].0.id, "b");
     }
- 
+
     #[test]
     fn ripple_effects_report_breadth_first_depth() {
         let g = graph(
             &[("a", 1900), ("b", 1910), ("c", 1920), ("d", 1915)],
             &[("a", "b"), ("b", "c"), ("a", "d"), ("d", "c")],
         );
- 
+
         let mut ripple: Vec<(String, usize)> = g
             .get_ripple_effects("a")
             .unwrap()
@@ -437,26 +447,26 @@ mod tests {
             .map(|(n, depth)| (n.id.clone(), depth))
             .collect();
         ripple.sort();
- 
+
         let expected = [("b", 1), ("c", 2), ("d", 1)].map(|(id, depth)| (id.to_string(), depth));
         assert_eq!(ripple, expected);
         assert!(g.get_ripple_effects("ghost").is_err());
     }
- 
+
     #[test]
     fn ripple_effects_terminate_on_loops() {
         let g = graph(&[("a", 1900), ("b", 1900)], &[("a", "b"), ("b", "a")]);
         let ripple = g.get_ripple_effects("a").unwrap();
         assert_eq!(ripple.len(), 1, "a is the start, so only b is reported");
     }
- 
+
     #[test]
     fn root_causes_follow_links_backwards() {
         let g = graph(
             &[("a", 1900), ("b", 1910), ("c", 1905), ("d", 1920)],
             &[("a", "b"), ("b", "d"), ("c", "d")],
         );
- 
+
         let mut causes: Vec<(String, usize)> = g
             .get_root_causes("d")
             .unwrap()
@@ -464,7 +474,7 @@ mod tests {
             .map(|(n, depth)| (n.id.clone(), depth))
             .collect();
         causes.sort();
- 
+
         let expected = [("a", 2), ("b", 1), ("c", 1)].map(|(id, depth)| (id.to_string(), depth));
         assert_eq!(causes, expected);
         assert!(
@@ -472,7 +482,7 @@ mod tests {
             "nothing led to a"
         );
     }
- 
+
     #[test]
     fn a_forward_in_time_graph_has_no_loops() {
         let g = graph(
@@ -481,7 +491,7 @@ mod tests {
         );
         assert!(g.detect_loop().is_empty());
     }
- 
+
     #[test]
     fn same_year_contradictions_are_found_as_loops() {
         let g = graph(
@@ -492,16 +502,16 @@ mod tests {
         assert_eq!(loops.len(), 1);
         assert_eq!(ids(&loops[0]), ["a", "b", "c"]);
     }
- 
+
     #[test]
     fn prune_year_keeps_the_range_inclusive_and_drops_cut_links() {
         let g = graph(
             &[("a", 1900), ("b", 1910), ("c", 1920)],
             &[("a", "b"), ("b", "c")],
         );
- 
+
         let pruned = g.prune_year(1910, 1920);
- 
+
         assert!(pruned.get_event("a").is_none());
         assert!(pruned.get_event("b").is_some() && pruned.get_event("c").is_some());
         assert_eq!(
@@ -510,7 +520,7 @@ mod tests {
             "a -> b lost its source; b -> c stays"
         );
     }
- 
+
     #[test]
     fn prune_year_shares_nodes_instead_of_copying() {
         let g = graph(&[("a", 1900)], &[]);
@@ -519,14 +529,14 @@ mod tests {
         let shared = &pruned.graph[pruned.id_map["a"]];
         assert!(Rc::ptr_eq(original, shared));
     }
- 
+
     #[test]
     fn shortest_path_follows_link_direction() {
         let g = graph(
             &[("a", 1900), ("b", 1910), ("c", 1920), ("d", 1930)],
             &[("a", "b"), ("b", "c"), ("c", "d"), ("a", "c")],
         );
- 
+
         assert_eq!(g.shortest_path("a", "d").unwrap(), ["a", "c", "d"]);
         assert!(
             g.shortest_path("d", "a").unwrap().is_empty(),
@@ -535,7 +545,7 @@ mod tests {
         assert_eq!(g.shortest_path("b", "b").unwrap(), ["b"]);
         assert!(g.shortest_path("a", "ghost").is_err());
     }
- 
+
     fn weak_shortcut() -> EventChainGraph {
         EventChainGraph::from_fixture(GraphFixture {
             events: vec![event("a", 1900), event("b", 1910), event("c", 1920)],
@@ -559,13 +569,13 @@ mod tests {
         })
         .unwrap()
     }
- 
+
     #[test]
     fn strongest_path_prefers_strong_links_over_fewer_links() {
         let g = weak_shortcut();
- 
+
         assert_eq!(g.shortest_path("a", "c").unwrap(), ["a", "c"]);
- 
+
         let (strength, path) = g.strongest_path("a", "c").unwrap().expect("a chain exists");
         assert_eq!(path, ["a", "b", "c"]);
         assert!(
@@ -573,13 +583,13 @@ mod tests {
             "0.9 * 0.9 = 0.81, got {strength}"
         );
     }
- 
+
     #[test]
     fn strongest_path_handles_missing_chains_zero_weights_and_bad_ids() {
         let g = graph(&[("a", 1900), ("b", 1910)], &[]);
         assert!(g.strongest_path("a", "b").unwrap().is_none());
         assert!(g.strongest_path("a", "ghost").is_err());
- 
+
         let mut g = graph(&[("a", 1900), ("b", 1910)], &[]);
         g.add_link("a", "b", edge(0.0)).unwrap();
         let (strength, path) = g.strongest_path("a", "b").unwrap().unwrap();
@@ -589,7 +599,7 @@ mod tests {
             "weight 0 counts as {MIN_WEIGHT}"
         );
     }
- 
+
     #[test]
     fn a_one_event_chain_has_full_strength() {
         let g = graph(&[("a", 1900)], &[]);
@@ -598,12 +608,12 @@ mod tests {
             Some((1.0, vec!["a".to_string()]))
         );
     }
- 
+
     #[test]
     fn d3_data_uses_ids_for_link_ends() {
         let g = graph(&[("a", 1900), ("b", 1910)], &[("a", "b")]);
         let data = g.d3_data();
- 
+
         assert_eq!(data.nodes.len(), 2);
         assert_eq!(data.links.len(), 1);
         assert_eq!(
